@@ -1,5 +1,7 @@
 # 开发与内容维护
 
+类型检查通过 npm 别名直接调用 TypeScript 7 编译器。ESLint 的类型分析仍依赖 TypeScript 6 的 JavaScript API，升级时分别核对编译器和 typescript-eslint 的支持范围。
+
 本地环境和启动步骤见 [README 的本地预览](../README.md#本地预览)。工程只维护 `main` 分支，开发与发布都使用该分支。
 
 ESLint、Prettier、TypeScript、Vite 通用配置由 [JS Config](https://github.com/allurx/allurx-build/tree/main/js-config) 维护，通过 npm 包 `@allurx/js-config` 接入。工程在 [package.json](../package.json) 中直接声明所用工具的精确版本，并保留源码范围、许可证构建插件和部署目标；依赖更新遵循[共享依赖更新指南](https://github.com/allurx/allurx-build/blob/main/docs/dependency-updates.md)。
