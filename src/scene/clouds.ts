@@ -1,0 +1,153 @@
+/*
+ * Copyright 2026 allurx
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+import {
+    InstancedBufferGeometry,
+    Mesh,
+    PerspectiveCamera,
+    PlaneGeometry,
+    ShaderMaterial,
+    TextureLoader,
+    Vector2,
+} from "three";
+import type { WebGLRenderer } from "three";
+import { createSky } from "./sky";
+
+const viewDistance = 3000;
+const foregroundDistance = 170;
+const loopLength = 8000;
+
+// 只绘制视锥内的云层，始终从远到近混合。
+// 由世界位置决定每朵云的形状，跨过整数深度时不需要重排顶点或重建场景。
+const vertexShader = `
+    uniform float travel;
+    uniform vec2 cameraOffset;
+    uniform float layerCount;
+    varying vec2 cloudUV;
+    varying float depth;
+    varying vec2 screen;
+
+    uint seed;
+    float randomUnit() {
+        seed = seed * 747796405u + 2891336453u;
+        uint n = ((seed >> ((seed >> 28u) + 4u)) ^ seed) * 277803737u;
+        return float((n >> 22u) ^ n) / 4294967296.0;
+    }
+
+    void main() {
+        cloudUV = uv;
+        float layer = layerCount - float(gl_InstanceID);
+        depth = layer - fract(travel);
+        seed = uint(mod(layer + floor(travel), LOOP_LENGTH));
+        float x = randomUnit() * 1000.0 - 500.0;
+        float y = -15.0 - randomUnit() * randomUnit() * 200.0;
+        float a = randomUnit() * 3.141593;
+        float width = 64.0 * (0.5 + 1.5 * randomUnit() * randomUnit());
+        vec2 corner = mat2(cos(a),sin(a),-sin(a),cos(a)) * position.xy;
+        vec2 p = vec2(x,y) + width * corner - cameraOffset;
+        gl_Position = projectionMatrix * vec4(p, -depth, 1.0);
+        screen = gl_Position.xy / gl_Position.w * 0.5 + 0.5;
+    }
+`;
+
+const fragmentShader = `
+    uniform sampler2D cloud;
+    uniform float night;
+    uniform bool front;
+    uniform vec2 mist;
+    varying vec2 cloudUV;
+    varying float depth;
+    varying vec2 screen;
+    void main() {
+        vec4 texel = texture2D(cloud,cloudUV);
+        float fog = smoothstep(-100.0, VIEW_DISTANCE, depth);
+        vec3 daylight = mix(texel.rgb, vec3(69.0,132.0,180.0)/255.0, fog);
+        // 夜间保留纹理的亮度起伏，只给云顶受光的薄边加暖色。
+        float lit = smoothstep(0.73, 1.0, texel.r);
+        float crest = smoothstep(0.89,1.0,texel.r) * smoothstep(0.08,0.55,screen.y);
+        vec3 moonlight = mix(vec3(0.12,0.13,0.31),vec3(0.40,0.41,0.67),lit);
+        moonlight = mix(moonlight,vec3(1.0,0.75,0.76),0.57*crest);
+        moonlight = mix(moonlight,vec3(0.63,0.47,0.78),fog);
+        float alpha = texel.a * pow(gl_FragCoord.z,20.0);
+        if(front) {
+            alpha *= (1.0-smoothstep(50.0,FOREGROUND_DISTANCE,depth)) * (1.0-smoothstep(mist.x,mist.y,screen.y));
+        }
+        gl_FragColor = vec4(mix(daylight,moonlight,night),alpha);
+    }
+`;
+
+export function createClouds(renderer: WebGLRenderer, requestFrame: () => void) {
+    const plane = new PlaneGeometry();
+    const geometry = new InstancedBufferGeometry();
+    geometry.index = plane.index;
+    geometry.attributes = plane.attributes;
+
+    const camera = new PerspectiveCamera(30, 1, 1, viewDistance);
+    const size = new Vector2();
+    const atmosphere = createSky();
+    const texture = new TextureLoader().load("/illustrations/cloud.png", () => {
+        layer.visible = true;
+        requestFrame();
+    });
+    const uniforms = {
+        cloud: { value: texture },
+        layerCount: { value: viewDistance },
+        travel: { value: 0 },
+        cameraOffset: { value: new Vector2() },
+        night: { value: 0 },
+        front: { value: false },
+        mist: { value: new Vector2() },
+    };
+    const layer = new Mesh(
+        geometry,
+        new ShaderMaterial({
+            uniforms,
+            defines: {
+                LOOP_LENGTH: loopLength.toFixed(1),
+                VIEW_DISTANCE: viewDistance.toFixed(1),
+                FOREGROUND_DISTANCE: foregroundDistance.toFixed(1),
+            },
+            vertexShader,
+            fragmentShader,
+            transparent: true,
+            depthTest: false,
+            depthWrite: false,
+        })
+    );
+    layer.visible = false;
+    layer.frustumCulled = false;
+
+    function resize(width: number, height: number) {
+        size.set(width, height);
+        atmosphere.resize(width, height);
+        camera.aspect = width / height;
+        camera.updateProjectionMatrix();
+    }
+
+    function render(front: boolean) {
+        geometry.instanceCount = front ? foregroundDistance : viewDistance;
+        uniforms.layerCount.value = geometry.instanceCount;
+        uniforms.front.value = front;
+        renderer.setViewport(0, 0, size.x, size.y);
+        renderer.render(layer, camera);
+    }
+
+    function drawBackground(time: number, night: number, gaze: Vector2) {
+        uniforms.travel.value = (time * 30) % loopLength;
+        uniforms.cameraOffset.value.set(gaze.x * size.x * 0.25, -gaze.y * size.y * 0.15);
+        uniforms.night.value = night;
+        renderer.clear();
+        renderer.setViewport(0, 0, size.x, size.y);
+        atmosphere.update(time, night);
+        renderer.render(atmosphere.sky, camera);
+        render(false);
+    }
+
+    function drawForeground(bottom: number, height: number) {
+        uniforms.mist.value.set(bottom + height * 0.025, bottom + height * 0.26);
+        render(true);
+    }
+    return { resize, drawBackground, drawForeground };
+}

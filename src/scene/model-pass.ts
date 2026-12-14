@@ -1,0 +1,111 @@
+/*
+ * Copyright 2026 allurx
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+import { DepthTexture, HalfFloatType, Mesh, PlaneGeometry, ShaderMaterial, Vector2, WebGLRenderTarget } from "three";
+import type { OrthographicCamera, Scene, WebGLRenderer } from "three";
+
+// 只在模型占据的区域采样深度，避免把背景云层或其他作品误判成遮挡物。
+export function createModelPass(renderer: WebGLRenderer) {
+    // 保留灯光和反射中超过白点的亮度。部分移动 GPU 不支持浮点多重采样。
+    const gl = renderer.getContext();
+    const hdr = gl instanceof WebGL2RenderingContext && renderer.extensions.has("EXT_color_buffer_float");
+    const samples = hdr ? (gl.getInternalformatParameter(gl.RENDERBUFFER, gl.RGBA16F, gl.SAMPLES) as Int32Array) : null;
+    const target = new WebGLRenderTarget(1, 1, {
+        depthTexture: new DepthTexture(1, 1),
+        samples: samples ? Math.min(4, samples[0] ?? 0) : 4,
+        ...(hdr && { type: HalfFloatType }),
+    });
+    // 恢复后 Three.js 会重建上下文。先解除旧缓冲区的关联，避免下次调整大小时跨上下文释放。
+    renderer.domElement.addEventListener("webglcontextlost", () => {
+        target.dispose();
+    });
+
+    const uniforms = {
+        image: { value: target.texture },
+        depthMap: { value: target.depthTexture },
+        pixel: { value: new Vector2() },
+        depthRange: { value: 0 },
+        pixelsPerUnit: { value: 0 },
+    };
+    const composite = new Mesh(
+        new PlaneGeometry(2, 2),
+        new ShaderMaterial({
+            defines: { HDR_MODEL: hdr },
+            uniforms,
+            transparent: true,
+            depthWrite: false,
+            depthTest: false,
+            vertexShader: `
+            varying vec2 screen;
+            void main() {
+                screen = uv;
+                gl_Position = vec4(position.xy,0.0,1.0);
+            }`,
+            fragmentShader: `
+            uniform sampler2D image, depthMap;
+            uniform vec2 pixel;
+            uniform float depthRange, pixelsPerUnit;
+            varying vec2 screen;
+
+            float horizon(vec2 uv, float depth, float radius) {
+                float dz = (depth - texture2D(depthMap,uv).r) * depthRange;
+                return dz * inversesqrt(dz*dz + radius*radius)
+                    * (1.0-smoothstep(0.17,0.55,abs(dz)));
+            }
+
+            // 只让超出显示白点的光源向相邻表面散射，避免白墙、纸张泛白。
+            vec3 glow(vec2 uv) {
+                return max(texture2D(image, uv).rgb - 1.0, 0.0);
+            }
+
+            void main() {
+                vec4 color = texture2D(image,screen);
+                if (color.a < 0.001) discard;
+                float depth = texture2D(depthMap,screen).r;
+                float occlusion = 0.0;
+                vec3 radiance = vec3(0.0);
+                if(depth < 1.0) {
+                    // 正交投影的深度与距离线性相关。成对采样，让倾斜平面的两侧坡度相消。
+                    vec2 axis = vec2(1.0,0.0);
+                    for(int i=0; i<12; i++) {
+                        float r = 0.025 + float(i) * 0.012;
+                        vec2 stepUV = axis * r * pixelsPerUnit * pixel;
+                        float slope = horizon(screen+stepUV,depth,r) + horizon(screen-stepUV,depth,r);
+                        occlusion += max(0.0,slope-0.09);
+                        #ifdef HDR_MODEL
+                            radiance += (glow(screen+stepUV) + glow(screen-stepUV)) * (0.04 - 0.16*r);
+                        #endif
+                        axis = mat2(0.36236,0.93204,-0.93204,0.36236)*axis;
+                    }
+                }
+                vec3 surface = color.rgb / color.a;
+                surface *= exp(-occlusion * vec3(0.106,0.10,0.086));
+                #ifdef HDR_MODEL
+                    surface += radiance;
+                    vec3 excess = max(surface - 0.64, 0.0);
+                    surface = min(surface, 0.64) + 0.36 * (1.0 - exp(-excess / 0.36));
+                #endif
+                gl_FragColor = vec4(surface,color.a);
+                #include <colorspace_fragment>
+            }`,
+        })
+    );
+    composite.frustumCulled = false;
+
+    return (scene: Scene, camera: OrthographicCamera, box: DOMRect) => {
+        const scale = renderer.getPixelRatio();
+        target.setSize(Math.round(box.width * scale), Math.round(box.height * scale));
+        uniforms.pixel.value.set(1 / target.width, 1 / target.height);
+        uniforms.depthRange.value = camera.far - camera.near;
+        uniforms.pixelsPerUnit.value = (target.height * camera.zoom) / (camera.top - camera.bottom);
+
+        renderer.setRenderTarget(target);
+        renderer.clear();
+        renderer.render(scene, camera);
+        renderer.setRenderTarget(null);
+        renderer.setViewport(box.left, renderer.domElement.clientHeight - box.bottom, box.width, box.height);
+        renderer.render(composite, camera);
+    };
+}

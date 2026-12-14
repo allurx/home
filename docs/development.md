@@ -15,7 +15,7 @@ npm run verify
 npm run preview
 ```
 
-`check` 执行格式、ESLint 和 TypeScript 检查，`build` 只执行 Vite 生产构建；`verify` 依次执行两者，完成本地与 CI 的完整门禁。`preview` 读取 `dist/`，用于检查 Cloudflare 静态资源；修改源码后需要重新构建。其他命令见 [package.json](../package.json)。
+`verify` 依次运行 `check`（格式、ESLint 和 TypeScript 检查）和 `build`（Vite 生产构建）。[CI](deployment.md#github-actions-自动部署) 还会单独运行 Wrangler dry-run 验证部署配置。`preview` 读取 `dist/`，用于检查 Cloudflare 静态资源。修改源码后需要重新构建。其他命令见 [package.json](../package.json)。
 
 本地开发和预览不需要生产凭据。向 `main` 推送会触发生产部署，推送前应完成验证并核对[部署准备](deployment.md#首次发布准备)。
 
@@ -24,13 +24,22 @@ npm run preview
 | 文件或目录                                        | 用途                                 |
 | ------------------------------------------------- | ------------------------------------ |
 | [index.html](../index.html)                       | 个人介绍、作品入口和搜索及分享元信息 |
+| [404.html](../404.html)                           | 未知路径的错误页和返回首页入口       |
 | [src/styles.css](../src/styles.css)               | 页面布局、视觉样式与主题适配         |
-| [src/main.ts](../src/main.ts)                     | 页面交互与主题切换                   |
+| [src/main.ts](../src/main.ts)                     | 主题偏好、动画开关和场景加载         |
+| [src/scene/](../src/scene/)                       | 天空、云海、风车岛、光照和旋转交互   |
+| [src/scene/projects/](../src/scene/projects/)     | 作品区的立体模型和动画               |
 | [public/theme.js](../public/theme.js)             | 首次绘制前恢复已保存的主题偏好       |
 | [public/icons/](../public/icons/)                 | 界面 SVG 图标集合与 favicon          |
-| [public/illustrations/](../public/illustrations/) | 首屏轨道与作品插画                   |
+| [public/illustrations/](../public/illustrations/) | 云纹理和无 WebGL 时的背景插画        |
+| [public/materials/](../public/materials/)         | 风车岛的底色与法线贴图               |
+| [public/fonts/](../public/fonts/)                 | 本地字体和许可                       |
 | [public/](../public/)                             | 分享图片、搜索引擎文件和响应头配置   |
 | [vite.config.ts](../vite.config.ts)               | Vite 构建配置                        |
 | [wrangler.jsonc](../wrangler.jsonc)               | Worker、静态资源和生产域名配置       |
 
-新增作品时，在 `index.html` 中维护名称、说明和真实链接。主要内容直接存在于 HTML 中，关闭 JavaScript 后仍可阅读并访问作品；脚本只增强交互。
+新增作品时，在 `index.html` 中维护名称、说明和真实链接。立体封面由作品链接中的 `data-model` 对应到[作品模型](../src/scene/projects/index.ts)，与风车岛共用一张画布。关闭 JavaScript 或无法使用 WebGL 2 时，页面仍保留作品说明和链接。
+
+云海使用[《动态云朵》](https://steamcommunity.com/sharedfiles/filedetails/?id=2002613179)中的云纹理，原文件为 `cloud10.png`。修改云海或风车岛后，检查滚动时的前后景、昼夜切换、触控和键盘旋转、暂停及恢复。分享图 `public/og-image.jpg` 是单独保存的首页场景截图。
+
+风车岛的[木材](https://polyhaven.com/a/rough_wood)、[墙面](https://polyhaven.com/a/plaster_stone_wall_01)、[岩石](https://polyhaven.com/a/rock_face_03)和[草地](https://polyhaven.com/a/leafy_grass)贴图来自 Poly Haven，采用 [CC0](https://polyhaven.com/license)。更换时成对更新底色图与同名的 `-normal.webp` 法线图，并在[材质配置](../src/scene/surface.ts)中核对亮度和凹凸强度。

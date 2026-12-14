@@ -3,42 +3,102 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-export {};
+import type { createScene } from "./scene";
 
-type Theme = "system" | "light" | "dark";
+const root = document.documentElement;
+const darkScheme = matchMedia("(prefers-color-scheme: dark)");
+const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+const launchButton = document.querySelector<HTMLButtonElement>(".launch");
+const motionButton = document.querySelector<HTMLButtonElement>(".motion-toggle");
+let scene: ReturnType<typeof createScene> | undefined;
+let paused = false;
 
-const labels: Record<Theme, string> = {
-    system: "跟随系统",
-    light: "浅色",
-    dark: "深色",
-};
+function syncScene() {
+    const theme = root.dataset["theme"];
+    const dark = theme === "dark" || (!theme && darkScheme.matches);
+    scene?.update(dark, root.hasAttribute("data-motion"));
+}
+
+// 首次绘制由 theme.js 恢复；原生单选表达用户选择的偏好。
+const appearanceButton = document.querySelector<HTMLButtonElement>(".appearance");
 const switcher = document.querySelector<HTMLFieldSetElement>(".theme-switcher");
-const options = document.querySelectorAll<HTMLInputElement>('input[name="theme"]');
-const status = document.querySelector<HTMLElement>("#theme-status");
-
-if (switcher) {
-    // 首次绘制由 theme.js 恢复；原生单选状态明确表达用户选择的偏好。
-    const restored = document.documentElement.dataset["theme"];
-    const theme = restored === "light" || restored === "dark" ? restored : "system";
-    for (const option of options) option.checked = option.value === theme;
-
+const themeStatus = document.querySelector<HTMLElement>("#theme-status");
+if (switcher && appearanceButton) {
+    for (const option of switcher.querySelectorAll("input")) {
+        option.checked = option.value === (root.dataset["theme"] ?? "system");
+    }
     switcher.addEventListener("change", (event) => {
         if (!(event.target instanceof HTMLInputElement)) return;
         const theme = event.target.value;
         if (theme !== "system" && theme !== "light" && theme !== "dark") return;
 
-        if (theme === "system") delete document.documentElement.dataset["theme"];
-        else document.documentElement.dataset["theme"] = theme;
+        if (theme === "system") delete root.dataset["theme"];
+        else root.dataset["theme"] = theme;
+        syncScene();
 
-        // 浏览器禁止站点存储时，本次页面内的主题切换仍然可用。
         try {
             if (theme === "system") localStorage.removeItem("home-theme");
             else localStorage.setItem("home-theme", theme);
         } catch {
-            // 外观偏好是可选持久化，不影响内容和导航。
+            // 浏览器禁止站点存储时，本次页面内的主题切换仍然可用。
         }
-        if (status) status.textContent = `外观已切换为${labels[theme]}`;
+        const label = event.target.labels?.[0]?.textContent.trim();
+        if (themeStatus && label) themeStatus.textContent = `外观已切换为${label}`;
     });
+    darkScheme.addEventListener("change", syncScene);
+    appearanceButton.hidden = false;
+}
 
-    switcher.disabled = false;
+// 整页共用一个动画开关，直接拖动和键盘旋转在静止模式下仍然可用。
+function updateMotion() {
+    const playing = !paused && !reducedMotion.matches;
+    root.toggleAttribute("data-motion", playing);
+    if (motionButton) {
+        motionButton.hidden = reducedMotion.matches;
+        const label = motionButton.querySelector("span");
+        if (label) label.textContent = playing ? "暂停动画" : "播放动画";
+        motionButton.querySelector("use")?.setAttribute("href", playing ? "/icons/ui.svg#pause" : "/icons/ui.svg#play");
+    }
+    if (launchButton) {
+        launchButton.disabled = !playing;
+        if (!playing) launchButton.classList.remove("flying");
+    }
+    syncScene();
+}
+
+motionButton?.addEventListener("click", () => {
+    paused = !paused;
+    updateMotion();
+});
+reducedMotion.addEventListener("change", updateMotion);
+updateMotion();
+
+if (launchButton) {
+    launchButton.addEventListener("click", () => {
+        launchButton.classList.add("flying");
+    });
+    const finishFlight = () => {
+        launchButton.classList.remove("flying");
+    };
+    launchButton.addEventListener("animationend", finishFlight);
+    launchButton.addEventListener("animationcancel", finishFlight);
+}
+
+// 先启用导航和主题。无法创建 WebGL 2 上下文时，保留 CSS 天空和矢量场景。
+const canvas = document.querySelector<HTMLCanvasElement>(".world");
+const islandButton = document.querySelector<HTMLButtonElement>(".island");
+if (canvas && islandButton) {
+    const context = canvas.getContext("webgl2", { alpha: true, antialias: true });
+    if (context) {
+        root.setAttribute("data-scene", "");
+        void import("./scene")
+            .then(({ createScene }) => {
+                scene = createScene(canvas, context, islandButton);
+                syncScene();
+            })
+            .catch((error: unknown) => {
+                root.removeAttribute("data-scene");
+                console.error("云岛场景未能加载", error);
+            });
+    }
 }

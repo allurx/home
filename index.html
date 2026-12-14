@@ -15,146 +15,146 @@
         <meta property="og:image:type" content="image/jpeg" />
         <meta property="og:image:width" content="1200" />
         <meta property="og:image:height" content="630" />
-        <meta property="og:image:alt" content="Allurx 字标与环绕字母 A 的轨道图形" />
+        <meta property="og:image:alt" content="Allurx 字标和浮在云海上的风车岛" />
         <meta name="twitter:card" content="summary_large_image" />
         <link rel="canonical" href="https://allurx.io/" />
         <link rel="icon" type="image/svg+xml" href="/icons/favicon.svg" />
+        <link rel="preload" href="/fonts/fredoka-latin.woff2" as="font" type="font/woff2" crossorigin />
         <link rel="stylesheet" href="/src/styles.css" />
         <script src="/theme.js"></script>
         <script type="module" src="/src/main.ts"></script>
         <title>Allurx · 让想法慢慢生长</title>
     </head>
     <body id="top">
-        <a class="skip-link" href="#main">跳到主要内容</a>
-        <div class="ambient" aria-hidden="true"></div>
+        <div class="horizon" aria-hidden="true"></div>
+        <canvas class="world" aria-hidden="true"></canvas>
+        <a class="skip-link" href="#projects">跳到作品</a>
         <header class="site-header shell">
-            <a class="wordmark" href="/" aria-label="Allurx 首页">
-                <span>allurx<span class="wordmark-dot">.</span></span>
+            <a href="https://github.com/allurx" aria-label="GitHub" title="GitHub">
+                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/icons/ui.svg#github" /></svg>
             </a>
-            <nav aria-label="主导航">
-                <a class="nav-link" href="#projects">作品</a>
-                <a class="icon-link" href="https://github.com/allurx" aria-label="GitHub" title="GitHub">
-                    <svg class="header-icon" viewBox="0 0 24 24" aria-hidden="true">
-                        <use href="/icons/ui.svg#github" />
-                    </svg>
-                </a>
-            </nav>
-            <fieldset class="theme-switcher" disabled>
-                <legend class="sr-only">外观</legend>
-                <label class="theme-choice" title="跟随系统">
-                    <input class="sr-only" type="radio" name="theme" value="system" aria-label="跟随系统" checked />
-                    <svg class="header-icon" viewBox="0 0 24 24" aria-hidden="true">
-                        <use href="/icons/ui.svg#system" />
-                    </svg>
-                </label>
-                <label class="theme-choice" title="浅色">
-                    <input class="sr-only" type="radio" name="theme" value="light" aria-label="浅色" />
-                    <svg class="header-icon" viewBox="0 0 24 24" aria-hidden="true">
-                        <use href="/icons/ui.svg#sun" />
-                    </svg>
-                </label>
-                <label class="theme-choice" title="深色">
-                    <input class="sr-only" type="radio" name="theme" value="dark" aria-label="深色" />
-                    <svg class="header-icon" viewBox="0 0 24 24" aria-hidden="true">
-                        <use href="/icons/ui.svg#moon" />
-                    </svg>
-                </label>
-            </fieldset>
+            <button
+                type="button"
+                class="appearance"
+                popovertarget="preferences"
+                aria-label="外观与动画"
+                title="外观与动画"
+                hidden
+            >
+                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+                    <use href="/icons/ui.svg#sun" />
+                    <use href="/icons/ui.svg#moon" />
+                </svg>
+            </button>
+            <div id="preferences" popover>
+                <fieldset class="theme-switcher">
+                    <legend class="sr-only">外观</legend>
+                    <label>
+                        <input class="sr-only" type="radio" name="theme" value="system" checked />
+                        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+                            <use href="/icons/ui.svg#system" />
+                        </svg>
+                        跟随系统
+                    </label>
+                    <label>
+                        <input class="sr-only" type="radio" name="theme" value="light" />
+                        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/icons/ui.svg#sun" /></svg>
+                        浅色
+                    </label>
+                    <label>
+                        <input class="sr-only" type="radio" name="theme" value="dark" />
+                        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/icons/ui.svg#moon" /></svg>
+                        深色
+                    </label>
+                </fieldset>
+                <button class="motion-toggle" type="button">
+                    <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="/icons/ui.svg#pause" /></svg>
+                    <span>暂停动画</span>
+                </button>
+            </div>
         </header>
-        <main id="main" class="shell" tabindex="-1">
+        <main id="main">
             <section class="hero" aria-labelledby="intro-title">
-                <div class="hero-copy">
-                    <h1 id="intro-title">
-                        <span class="intro-greeting">你好，我是</span>
-                        <span class="name">Allurx<span class="name-dot">.</span></span>
-                    </h1>
-                    <p class="hero-line">让想法，<span>慢慢生长。</span></p>
-                    <p class="hero-description">写代码，做工具，记录思考。</p>
-                </div>
-                <div class="orbit-art" aria-hidden="true">
-                    <svg class="orbit-scene" viewBox="0 0 440 400" fill="none">
-                        <use href="/illustrations/orbit.svg#background" />
-                        <use class="orbit-emblem" href="/illustrations/orbit.svg#emblem" />
-                        <use href="/illustrations/orbit.svg#trail" />
-                        <use class="orbit-glint" href="/illustrations/orbit.svg#glint" />
-                    </svg>
+                <div class="shell">
+                    <div class="hero-copy">
+                        <h1 id="intro-title">
+                            <span class="intro-greeting">你好，我是</span>
+                            <span class="name">Allurx</span>
+                        </h1>
+                        <p class="hero-line">让想法，<span>慢慢生长</span>。</p>
+                        <p class="hero-description">写代码，做工具，记录思考。</p>
+                        <div class="flight">
+                            <svg class="trail" viewBox="0 0 170 66" aria-hidden="true">
+                                <use href="/icons/ui.svg#flight-trail" />
+                            </svg>
+                            <button class="launch" type="button" aria-label="放飞纸飞机" disabled>
+                                <svg viewBox="0 0 64 56" aria-hidden="true"><use href="/icons/ui.svg#plane" /></svg>
+                            </button>
+                        </div>
+                    </div>
+                    <button
+                        class="island"
+                        type="button"
+                        aria-label="旋转风车岛"
+                        aria-describedby="island-keys"
+                        disabled
+                    >
+                        <svg class="flock" viewBox="0 0 124 90" aria-hidden="true">
+                            <use href="/icons/ui.svg#flock" />
+                        </svg>
+                    </button>
+                    <span id="island-keys" class="sr-only">左右方向键旋转，Home 键回正</span>
                 </div>
             </section>
-            <section id="projects" class="projects" aria-labelledby="projects-title">
-                <div class="section-heading">
-                    <h2 id="projects-title">作品</h2>
-                </div>
+            <section id="projects" class="projects shell" tabindex="-1" aria-labelledby="projects-title">
+                <h2 id="projects-title">我的作品</h2>
                 <div class="project-grid">
                     <a
-                        class="project-card project-playground"
+                        class="project-card"
                         href="https://play.allurx.io/"
                         aria-labelledby="playground-title"
                         aria-describedby="playground-description"
                     >
-                        <div class="project-art playground-art" aria-hidden="true">
-                            <img
-                                class="project-illustration"
-                                src="/illustrations/playground.svg"
-                                width="640"
-                                height="360"
-                                alt=""
-                            />
-                        </div>
+                        <div class="project-art" data-model="playground" aria-hidden="true"></div>
                         <div class="project-info">
                             <div class="project-heading">
-                                <h3 id="playground-title">Playground <span>创意游乐场</span></h3>
-                                <svg class="link-icon" viewBox="0 0 24 24" aria-hidden="true">
-                                    <use href="/icons/ui.svg#arrow-right" />
+                                <h3 id="playground-title">Playground <span class="sr-only">创意游乐场</span></h3>
+                                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+                                    <use href="/icons/ui.svg#arrow-out" />
                                 </svg>
                             </div>
-                            <p id="playground-description">探索互动小作品，从拨动小小海湾的水面开始。</p>
+                            <p id="playground-description">从小小海湾出发，探索互动作品。</p>
                         </div>
                     </a>
                     <a
-                        class="project-card project-aura"
+                        class="project-card"
                         href="https://aura.allurx.io/"
                         aria-labelledby="aura-title"
                         aria-describedby="aura-description"
                     >
-                        <div class="project-art reader-art" aria-hidden="true">
-                            <img
-                                class="project-illustration"
-                                src="/illustrations/aura.svg"
-                                width="640"
-                                height="360"
-                                alt=""
-                            />
-                        </div>
+                        <div class="project-art" data-model="aura" aria-hidden="true"></div>
                         <div class="project-info">
                             <div class="project-heading">
-                                <h3 id="aura-title">Aura <span>阅读器</span></h3>
-                                <svg class="link-icon" viewBox="0 0 24 24" aria-hidden="true">
-                                    <use href="/icons/ui.svg#arrow-right" />
+                                <h3 id="aura-title">Aura <span class="sr-only">阅读器</span></h3>
+                                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+                                    <use href="/icons/ui.svg#arrow-out" />
                                 </svg>
                             </div>
-                            <p id="aura-description">导入自己的 TXT 或 EPUB，接着上次的位置阅读。</p>
+                            <p id="aura-description">导入 TXT 或 EPUB，接着上次读。</p>
                         </div>
                     </a>
                     <a
-                        class="project-card project-blog"
+                        class="project-card"
                         href="https://blog.allurx.io/"
                         aria-labelledby="blog-title"
                         aria-describedby="blog-description"
                     >
-                        <div class="project-art writing-art" aria-hidden="true">
-                            <img
-                                class="project-illustration"
-                                src="/illustrations/blog.svg"
-                                width="640"
-                                height="360"
-                                alt=""
-                            />
-                        </div>
+                        <div class="project-art" data-model="blog" aria-hidden="true"></div>
                         <div class="project-info">
                             <div class="project-heading">
-                                <h3 id="blog-title">Blog <span>技术博客</span></h3>
-                                <svg class="link-icon" viewBox="0 0 24 24" aria-hidden="true">
-                                    <use href="/icons/ui.svg#arrow-right" />
+                                <h3 id="blog-title">Blog <span class="sr-only">技术博客</span></h3>
+                                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+                                    <use href="/icons/ui.svg#arrow-out" />
                                 </svg>
                             </div>
                             <p id="blog-description">记录编程中的探索与实践。</p>
@@ -165,8 +165,8 @@
         </main>
         <footer class="site-footer shell">
             <p>© 2026 allurx</p>
-            <a class="icon-link" href="#top" aria-label="回到顶部" title="回到顶部">
-                <svg class="header-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <a class="back-top" href="#top" aria-label="回到顶部" title="回到顶部">
+                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
                     <use href="/icons/ui.svg#arrow-up" />
                 </svg>
             </a>
