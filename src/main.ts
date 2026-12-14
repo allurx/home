@@ -10,7 +10,7 @@ const darkScheme = matchMedia("(prefers-color-scheme: dark)");
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 const launchButton = document.querySelector<HTMLButtonElement>(".launch");
 const motionButton = document.querySelector<HTMLButtonElement>(".motion-toggle");
-let scene: ReturnType<typeof createScene> | undefined;
+let scene: Awaited<ReturnType<typeof createScene>> | undefined;
 let paused = false;
 
 function syncScene() {
@@ -92,8 +92,8 @@ if (canvas && islandButton) {
     if (context) {
         root.setAttribute("data-scene", "");
         void import("./scene")
-            .then(({ createScene }) => {
-                scene = createScene(canvas, context, islandButton);
+            .then(async ({ createScene }) => {
+                scene = await createScene(canvas, context, islandButton);
                 syncScene();
             })
             .catch((error: unknown) => {

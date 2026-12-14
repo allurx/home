@@ -4,6 +4,7 @@
  */
 
 import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { defineConfig, mergeConfig } from "vite";
 import type { Plugin } from "vite";
 import base, { projectLicense } from "@allurx/js-config/vite";
@@ -28,10 +29,35 @@ const thirdPartyLicenses: Plugin = {
     },
 };
 
+// /assets/* 也会命中 404。只给本次构建生成的带哈希文件设置长期缓存。
+const assetCacheHeaders: Plugin = {
+    name: "home:asset-cache-headers",
+    apply: "build",
+    enforce: "post",
+    generateBundle(_, bundle) {
+        const { publicDir, build } = this.environment.config;
+        const headers = readFileSync(join(publicDir, "_headers"), "utf8").trimEnd();
+        const rules = Object.keys(bundle)
+            .filter((path) => path.startsWith(`${build.assetsDir}/`))
+            .map((path) => `/${path}\n  Cache-Control: public, max-age=31536000, immutable`);
+        this.emitFile({ type: "asset", fileName: "_headers", source: [headers, ...rules].join("\n\n") + "\n" });
+    },
+};
+
 export default mergeConfig(
     base,
     defineConfig({
         input: ["index.html", "404.html"],
-        plugins: [projectLicense(), thirdPartyLicenses],
+        build: {
+            rolldownOptions: {
+                output: {
+                    codeSplitting: {
+                        // 仅修改场景时，浏览器可以复用体积较大的渲染引擎。
+                        groups: [{ name: "three", test: /[\\/]node_modules[\\/]three[\\/]/ }],
+                    },
+                },
+            },
+        },
+        plugins: [projectLicense(), thirdPartyLicenses, assetCacheHeaders],
     })
 );

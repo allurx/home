@@ -7,6 +7,7 @@ import { MathUtils, OrthographicCamera, Scene } from "three";
 import type { DataTexture, WebGLRenderer } from "three";
 import { lightModel } from "../lighting";
 import { createModelPass } from "../model-pass";
+import { yieldToBrowser } from "../scheduling";
 import { createAura } from "./aura";
 import { createBlog } from "./blog";
 import { createPlayground } from "./playground";
@@ -14,27 +15,33 @@ import { createPlayground } from "./playground";
 const models = { playground: createPlayground, aura: createAura, blog: createBlog };
 
 // 所有作品共用主画布。链接在文档流中的位置就是模型的绘制区域。
-export function createProjectGallery(renderer: WebGLRenderer, reflection: DataTexture | null) {
+export async function createProjectGallery(renderer: WebGLRenderer, reflection: DataTexture | null) {
     const camera = new OrthographicCamera(-3.5, 3.5, 2.2, -2.2, 0.1, 35);
     camera.position.set(5, 5.6, 13);
     camera.lookAt(0, 0, 0);
 
-    const scenes = Object.entries(models).flatMap(([id, createModel]) => {
-        const slot = document.querySelector<HTMLElement>(`[data-model="${id}"]`);
-        const link = slot?.closest("a");
-        if (!slot || !link) return [];
+    const entries = await Promise.all(
+        Object.entries(models).map(async ([id, createModel]) => {
+            const slot = document.querySelector<HTMLElement>(`[data-model="${id}"]`);
+            const link = slot?.closest("a");
+            if (!slot || !link) return;
 
-        const scene = new Scene();
-        const model = createModel();
-        const updateLighting = lightModel(scene, reflection, false);
-        scene.add(model.group);
-        return [{ slot, link, scene, model, updateLighting, emphasis: 0, render: createModelPass(renderer) }];
-    });
+            // 首次滚动前备好三个模型，在每次建模之间让浏览器有机会响应输入。
+            await yieldToBrowser();
+
+            const scene = new Scene();
+            const model = createModel();
+            const updateLighting = lightModel(scene, reflection, false);
+            scene.add(model.group);
+            return { slot, link, model, updateLighting, emphasis: 0, render: createModelPass(renderer, scene, camera) };
+        })
+    );
+    const scenes = entries.filter((item) => item !== undefined);
 
     function draw(time: number, night: number, elapsedSeconds: number, animate: boolean) {
         const viewportHeight = renderer.domElement.clientHeight;
         for (const item of scenes) {
-            const { slot, link, scene, model, updateLighting } = item;
+            const { slot, link, model, updateLighting } = item;
             const box = slot.getBoundingClientRect();
             if (!box.width || !box.height || box.bottom <= 0 || box.top >= viewportHeight) continue;
 
@@ -52,7 +59,7 @@ export function createProjectGallery(renderer: WebGLRenderer, reflection: DataTe
             camera.left = -camera.right;
             camera.zoom = 1 + item.emphasis * 0.05;
             camera.updateProjectionMatrix();
-            item.render(scene, camera, box);
+            item.render(box);
         }
     }
     return { draw };

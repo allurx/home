@@ -25,6 +25,7 @@ import { createWindmill } from "./windmill";
 import { createGarden } from "./garden";
 import { createTerrain } from "./terrain";
 import { createIslandSurfaces } from "./surface";
+import { yieldToBrowser } from "./scheduling";
 
 // 让萤火虫在花丛和树冠之间飞舞。深度测试让屋顶和树木自然遮住背后的光点。
 function createFireflies() {
@@ -123,7 +124,7 @@ function createRotationControls(islandButton: HTMLButtonElement, requestFrame: (
     };
 }
 
-export function createScene(
+export async function createScene(
     canvas: HTMLCanvasElement,
     context: WebGL2RenderingContext,
     islandButton: HTMLButtonElement
@@ -143,16 +144,18 @@ export function createScene(
     camera.lookAt(0, 0.4, 0);
 
     const clouds = createClouds(renderer, requestFrame);
-    const renderIsland = createModelPass(renderer);
+    const surfaces = createIslandSurfaces(requestFrame);
+    // 先让浏览器发出图片请求，网络传输和接下来的几何构建可以并行。
+    await yieldToBrowser();
     const reflection = renderer.extensions.has("EXT_color_buffer_float") ? createSkyReflection() : null;
-    const gallery = createProjectGallery(renderer, reflection);
     const gaze = new Vector2();
     const pointer = new Vector2();
 
     const island = new Group();
-    const surfaces = createIslandSurfaces(requestFrame);
     const terrain = createTerrain(surfaces);
     const garden = createGarden(surfaces);
+    await yieldToBrowser();
+
     const windmill = createWindmill(surfaces);
     island.add(terrain.group, garden.group, windmill.group);
     scene.add(island);
@@ -163,6 +166,10 @@ export function createScene(
     lantern.position.set(1.14, 0.87, 0.61);
     const fireflies = createFireflies();
     island.add(porch, lantern, fireflies.swarm);
+
+    await yieldToBrowser();
+    const renderIsland = createModelPass(renderer, scene, camera);
+    const gallery = await createProjectGallery(renderer, reflection);
 
     let animationEnabled = false;
     let previousFrameTime = 0;
@@ -200,7 +207,7 @@ export function createScene(
             garden.update(time);
             terrain.update(time, night);
 
-            renderIsland(scene, camera, box);
+            renderIsland(box);
             clouds.drawForeground((height - box.bottom) / height, box.height / height);
         }
         gallery.draw(time, night, elapsedSeconds, animationEnabled);
@@ -213,8 +220,8 @@ export function createScene(
         if (!width || !height) return;
         const viewportWidth = canvas.clientWidth;
         const viewportHeight = canvas.clientHeight;
-        renderer.setPixelRatio(Math.min(devicePixelRatio, 2, 2048 / Math.max(viewportWidth, viewportHeight)));
-        renderer.setSize(viewportWidth, viewportHeight, false);
+        const pixelRatio = Math.min(devicePixelRatio, 2, 2048 / Math.max(viewportWidth, viewportHeight));
+        renderer.setDrawingBufferSize(viewportWidth, viewportHeight, pixelRatio);
         clouds.resize(viewportWidth, viewportHeight);
         const halfHeight = Math.max(4.04, (3.96 * height) / width);
         camera.top = halfHeight;

@@ -7,7 +7,7 @@ import { DepthTexture, HalfFloatType, Mesh, PlaneGeometry, ShaderMaterial, Vecto
 import type { OrthographicCamera, Scene, WebGLRenderer } from "three";
 
 // 只在模型占据的区域采样深度，避免把背景云层或其他作品误判成遮挡物。
-export function createModelPass(renderer: WebGLRenderer) {
+export function createModelPass(renderer: WebGLRenderer, scene: Scene, camera: OrthographicCamera) {
     // 保留灯光和反射中超过白点的亮度。部分移动 GPU 不支持浮点多重采样。
     const gl = renderer.getContext();
     const hdr = gl instanceof WebGL2RenderingContext && renderer.extensions.has("EXT_color_buffer_float");
@@ -94,7 +94,17 @@ export function createModelPass(renderer: WebGLRenderer) {
     );
     composite.frustumCulled = false;
 
-    return (scene: Scene, camera: OrthographicCamera, box: DOMRect) => {
+    // 模型先在线性空间渲染，预编译时也要选择同一输出空间。
+    if (!gl.isContextLost()) {
+        renderer.setRenderTarget(target);
+        try {
+            renderer.compile(scene, camera);
+        } finally {
+            renderer.setRenderTarget(null);
+        }
+    }
+
+    return (box: DOMRect) => {
         const scale = renderer.getPixelRatio();
         target.setSize(Math.round(box.width * scale), Math.round(box.height * scale));
         uniforms.pixel.value.set(1 / target.width, 1 / target.height);

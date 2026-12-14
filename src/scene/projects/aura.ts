@@ -5,6 +5,7 @@
 
 import {
     BoxGeometry,
+    BufferGeometry,
     Color,
     Data3DTexture,
     DoubleSide,
@@ -47,10 +48,12 @@ function createBook() {
             .translate(0, 0, z);
     }
 
+    const board = mergeVertices(new RoundedBoxGeometry(2.17, 0.15, 2.28, 2, 0.045));
+    const corner = mergeVertices(new RoundedBoxGeometry(0.16, 0.172, 0.21, 1, 0.032));
     for (const side of [-1, 1]) {
         const angle = side * 0.145;
         cover
-            .paint(mergeVertices(new RoundedBoxGeometry(2.17, 0.15, 2.28, 2, 0.045)), leather)
+            .paint(new BufferGeometry().copy(board), leather)
             .translate(side * 1.08, 0, 0)
             .rotateZ(angle);
         cover
@@ -59,7 +62,7 @@ function createBook() {
             .rotateZ(angle);
         for (const z of [-1, 1]) {
             brass
-                .paint(mergeVertices(new RoundedBoxGeometry(0.16, 0.172, 0.21, 1, 0.032)), gold)
+                .paint(new BufferGeometry().copy(corner), gold)
                 .translate(side * 2.1, 0.002, z * 1.047)
                 .rotateZ(angle);
             brass
