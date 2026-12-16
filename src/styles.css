@@ -226,9 +226,9 @@
             content: "";
             z-index: -1;
             position: absolute;
-            inset: -80% -50% -50% -72%;
+            inset: -95% -56% -95% -138%;
             pointer-events: none;
-            background: radial-gradient(ellipse closest-side, light-dark(#f6fcffdc, #0b153678) 40%, transparent);
+            background: radial-gradient(ellipse closest-side, light-dark(#d6efff83, #0b1536a6) 55%, transparent);
         }
     }
     .flock {
@@ -417,9 +417,17 @@
             width: min(100%, 25rem);
             margin: 1.5rem auto 0;
             text-align: center;
-            &::before {
-                inset: -38% -42% -28%;
-                background: radial-gradient(ellipse closest-side, light-dark(#f6fcfff0, #0b153678) 44%, transparent);
+            @media screen {
+                color: #f3f8ff;
+                text-shadow: 0 2px 6px #0a274270;
+                &::before {
+                    inset: -35% -56% -45%;
+                    background: radial-gradient(
+                        ellipse closest-side,
+                        light-dark(#0c335ead, #0b1536a6) 60%,
+                        transparent
+                    );
+                }
             }
         }
         .island {
