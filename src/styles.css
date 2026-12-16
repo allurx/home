@@ -601,10 +601,11 @@
             animation: fly 2.9s ease-in-out;
 
             @media (width < 44rem) {
+                /* 介绍栏有最大宽度，横向航程跟着它缩放。 */
                 offset-path: shape(
                     from 50% 50%,
-                    curve by -34vw calc(16rem + 32vw) with 9vw -4vw / 6vw calc(16rem + 46vw),
-                    curve to 50% 50% with -89vw calc(16rem + 12vw) / -86vw 1rem
+                    curve by -38cqw calc(16rem + 32vw) with 10cqw -4vw / 6cqw calc(16rem + 46vw),
+                    curve to 50% 50% with -99cqw calc(16rem + 12vw) / -96cqw 1rem
                 );
             }
         }
