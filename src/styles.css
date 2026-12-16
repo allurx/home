@@ -163,8 +163,22 @@
     .models {
         position: absolute;
     }
-    body:has(.island:enabled) .horizon::after {
-        display: none;
+    .world,
+    .models {
+        opacity: 0;
+    }
+    :root[data-scene="ready"] :is(.world[data-clouds], .models) {
+        opacity: 1;
+    }
+    /* 只在首帧可用时淡入。暂停、减少动态效果或丢失上下文时立即切换。 */
+    :root[data-motion][data-scene="ready"] {
+        .world,
+        .models,
+        .project-art[data-rendered],
+        .island::before,
+        .island::after {
+            transition: opacity 320ms ease-out;
+        }
     }
     .horizon {
         background: var(--sky);
@@ -189,7 +203,7 @@
             opacity: calc(1 - var(--night) * 0.5);
             animation: drift 22s ease-in-out infinite alternate paused;
         }
-        :root[data-motion] &::after {
+        :root[data-motion]:not([data-scene="ready"]) &::after {
             animation-play-state: running;
         }
     }
@@ -260,34 +274,65 @@
             outline-offset: -1rem;
         }
     }
+    .scene-status {
+        position: absolute;
+        top: 76%;
+        left: 50%;
+        translate: -50% 0;
+        width: max-content;
+        padding: 0.35rem 0.875rem;
+        border-radius: 2rem;
+        background: var(--paper);
+        font-size: 0.875rem;
+        visibility: hidden;
+
+        :root[data-scene="loading"] & {
+            visibility: visible;
+        }
+    }
     .island::before,
+    .island::after,
     .not-found .shell {
         background: url("/illustrations/balloon.svg") center / contain no-repeat;
     }
-    .island::before {
+    .island::before,
+    .island::after {
         content: "";
         position: absolute;
         pointer-events: none;
         z-index: -1;
+        aspect-ratio: 140/190;
+        top: 20%;
+        translate: -50% 0;
     }
     .island::before {
         height: 50%;
-        aspect-ratio: 140/190;
-        top: 20%;
         left: 50%;
-        translate: -50% 0;
+    }
+    :root[data-motion][data-scene="loading"] .island::before {
+        animation: rise 2.4s ease-in-out infinite alternate;
     }
     .island:enabled::before {
+        opacity: 0;
+    }
+    @keyframes rise {
+        to {
+            transform: translateY(-6%) rotate(3deg);
+        }
+    }
+    .island::after {
         height: 13%;
-        top: 20%;
         left: 2%;
+        opacity: 0;
         @media (width < 44rem) {
             left: 8%;
         }
+    }
+    .island:enabled::after {
         opacity: calc(0.88 - var(--night) * 0.88);
         animation: float 7s ease-in-out infinite alternate paused;
     }
-    :root[data-motion] .island:enabled::before {
+    :root[data-motion] .island:enabled::after {
         animation-play-state: running;
     }
     @keyframes float {
@@ -649,13 +694,12 @@
         }
     }
     .project-art {
-        display: none;
-        :root[data-scene] & {
-            display: block;
-        }
         width: min(100%, 24rem);
         aspect-ratio: 7/4.4;
         pointer-events: none;
+        :root[data-scene="ready"] &[data-rendered] {
+            opacity: 0;
+        }
     }
     .project-info {
         position: relative;

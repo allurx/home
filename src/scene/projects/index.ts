@@ -42,7 +42,10 @@ export async function createProjectGallery(renderer: WebGLRenderer, reflection: 
         for (const item of scenes) {
             const { slot, link, model, updateLighting } = item;
             const box = slot.getBoundingClientRect();
-            if (!box.width || !box.height || box.bottom <= 0 || box.top >= viewportHeight) continue;
+            // 只用已绘制的模型替换封面，快速跳转到尚未绘制的区域也有图可看。
+            const visible = box.width > 0 && box.height > 0 && box.bottom > 0 && box.top < viewportHeight;
+            slot.toggleAttribute("data-rendered", visible);
+            if (!visible) continue;
 
             const active = animate && link.matches(":hover, :focus-visible");
             item.emphasis = animate ? MathUtils.damp(item.emphasis, Number(active), 8, elapsedSeconds) : 0;

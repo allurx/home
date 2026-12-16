@@ -94,7 +94,10 @@ if (sky && models && islandButton) {
     const skyContext = getContext(sky);
     const modelContext = skyContext && getContext(models);
     if (skyContext && modelContext) {
-        root.setAttribute("data-scene", "");
+        // 快速加载时不闪现提示，首帧无需等待计时器。
+        const loading = setTimeout(() => {
+            root.dataset["scene"] = "loading";
+        }, 600);
         void import("./scene")
             .then(async ({ createScene }) => {
                 scene = await createScene(skyContext, modelContext, islandButton);
@@ -103,6 +106,9 @@ if (sky && models && islandButton) {
             .catch((error: unknown) => {
                 root.removeAttribute("data-scene");
                 console.error("云岛场景未能加载", error);
+            })
+            .finally(() => {
+                clearTimeout(loading);
             });
     }
 }

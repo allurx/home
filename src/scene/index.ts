@@ -252,7 +252,10 @@ export async function createScene(
             clouds.drawForeground(renderer, box);
         }
         gallery.draw(time, night, elapsedSeconds, animationEnabled, height);
-        if (islandButton.disabled) islandButton.disabled = false;
+        if (islandButton.disabled) {
+            islandButton.disabled = false;
+            document.documentElement.dataset["scene"] = "ready";
+        }
         if (animationEnabled) requestFrame();
     }
 
@@ -268,6 +271,7 @@ export async function createScene(
     for (const { canvas } of [sky, models]) {
         resizeObserver.observe(canvas);
         canvas.addEventListener("webglcontextlost", () => {
+            document.documentElement.removeAttribute("data-scene");
             islandButton.disabled = true;
             cancelAnimationFrame(frame);
             frame = 0;

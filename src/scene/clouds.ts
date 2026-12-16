@@ -94,6 +94,8 @@ export function createClouds(renderer: WebGLRenderer, requestFrame: () => void) 
     const atmosphere = createSky();
     const texture = new TextureLoader().load("/illustrations/cloud.png", () => {
         layer.visible = true;
+        // 云纹理晚于模型抵达时，先保留静态天空，避免中途出现一片空白。
+        renderer.domElement.setAttribute("data-clouds", "");
         requestFrame();
     });
     const uniforms = {

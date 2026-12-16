@@ -33,14 +33,14 @@ npm run preview
 | [src/scene/projects/](../src/scene/projects/)     | 作品区的立体模型和动画               |
 | [public/theme.js](../public/theme.js)             | 首次绘制前恢复已保存的主题偏好       |
 | [public/icons/](../public/icons/)                 | 界面 SVG 图标集合与 favicon          |
-| [public/illustrations/](../public/illustrations/) | 云纹理和无 WebGL 时的背景插画        |
+| [public/illustrations/](../public/illustrations/) | 云纹理、背景插画和作品静态封面       |
 | [public/materials/](../public/materials/)         | 风车岛的底色与法线贴图               |
 | [public/fonts/](../public/fonts/)                 | 本地字体和许可                       |
 | [public/](../public/)                             | 分享图片、搜索引擎文件和响应头配置   |
 | [vite.config.ts](../vite.config.ts)               | Vite 构建配置                        |
 | [wrangler.jsonc](../wrangler.jsonc)               | Worker、静态资源和生产域名配置       |
 
-新增作品时，在 `index.html` 中维护名称、说明和真实链接。立体封面由作品链接中的 `data-model` 对应到[作品模型](../src/scene/projects/index.ts)，与风车岛共用一张画布。关闭 JavaScript 或无法使用 WebGL 2 时，页面仍保留作品说明和链接。
+新增作品时，在 `index.html` 中维护名称、说明和真实链接。作品链接中的 `img` 提供与模型构图一致的透明静态封面，`data-model` 对应到[作品模型](../src/scene/projects/index.ts)。场景加载期间、关闭 JavaScript 或 WebGL 不可用时，页面显示静态封面。
 
 天空画布固定在视口中，风车岛和作品共用随正文滚动的模型画布。修改渲染时，检查快速往返滚动、岛底跨过屏幕上缘、视口高度变化和直接跳到作品区时的画面，并确认慢加载和上下文恢复后链接位置不变。
 
