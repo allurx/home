@@ -3,24 +3,48 @@ Copyright 2026 allurx
 SPDX-License-Identifier: Apache-2.0
 -->
 
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" fill="none">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none" stroke-width="3.5" stroke-linejoin="round">
     <defs>
-        <linearGradient id="surface" x1="5" y1="2" x2="34" y2="40" gradientUnits="userSpaceOnUse">
-            <stop stop-color="#2e3d68" />
-            <stop offset="1" stop-color="#10182f" />
+        <linearGradient id="leaf" x2=".2" y2="1">
+            <stop stop-color="#caff49" />
+            <stop offset="1" stop-color="#6ade49" />
         </linearGradient>
-        <linearGradient id="fold" x1="19" y1="10" x2="29" y2="32" gradientUnits="userSpaceOnUse">
-            <stop stop-color="#b7c5f5" />
-            <stop offset=".45" stop-color="#dfe6ff" />
-            <stop offset="1" stop-color="#95a7e9" />
+        <linearGradient id="cloud" x2="0" y2="1">
+            <stop stop-color="#fff" />
+            <stop offset="1" stop-color="#ebf8ff" />
         </linearGradient>
+        <linearGradient id="shade" x2="0" y2="1">
+            <stop stop-color="#bcf1ff" />
+            <stop offset="1" stop-color="#75baff" />
+        </linearGradient>
+        <linearGradient id="star" x2=".3" y2="1">
+            <stop stop-color="#ffdb40" />
+            <stop offset="1" stop-color="#ff9416" />
+        </linearGradient>
+        <path id="sprout" d="M30 22Q11 25 5 8Q25 5 30 22ZM30 21Q29 1 52 3Q50 21 30 21Z" />
+        <path
+            id="puff"
+            d="M16 60C8 60 2.5 54 2.5 46Q2.5 35 13 32C18 15 42 13 49 31Q61.5 33 61.5 45C61.5 53 56 60 48 60Z"
+        />
     </defs>
-    <rect x=".5" y=".5" width="39" height="39" rx="11.5" fill="url(#surface)" stroke="#6779ad" />
-    <!-- A continuous silhouette keeps the crossbar joined at every display size. -->
+
+    <use href="#sprout" fill="url(#leaf)" />
+    <path d="M5 8Q15 14 30 18Q12 26 5 8ZM30 18Q45 13 52 3Q50 21 30 21Z" fill="#37c56b" />
+    <use href="#sprout" stroke="#122d53" />
+
+    <use href="#puff" fill="url(#cloud)" />
+    <path d="M2.5 43Q6 53 17 53H47Q59 53 61.5 42Q61 60 48 60H16Q2.5 60 2.5 43Z" fill="url(#shade)" />
+    <use href="#puff" stroke="#122d53" />
+
+    <g stroke="#122d53" stroke-linecap="round">
+        <path d="M22 37V41" stroke-width="5.6" />
+        <path d="M39 40Q42.5 34.5 46.5 40" stroke-width="4.2" />
+        <path d="M28.5 44.5Q32 49.5 35.5 44.5" />
+        <path d="M13 45.5H16M48 45.5H51" stroke="#ff9684" stroke-width="4.5" />
+    </g>
+    <circle cx="21.3" cy="37" r="1.05" fill="#fff" />
     <path
-        d="M7.2 31.5 17.6 9H23.3L33.3 31.5H26.9L24.5 25.7H15.6551L13 31.5ZM18.1271 20.3H22.1L20.2517 15.6588Z"
-        fill="url(#fold)"
-        fill-rule="evenodd"
+        d="M54 13Q55 11 56 13C57 17 58 18 62 19Q64 20 62 21C58 22 57 23 56 27Q55 29 54 27C53 23 52 22 48 21Q46 20 48 19C52 18 53 17 54 13Z"
+        fill="url(#star)"
     />
-    <path d="M7.2 31.5 17.6 9 20.2517 15.6588 13 31.5Z" fill="#f6f8ff" />
 </svg>
