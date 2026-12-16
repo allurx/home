@@ -106,10 +106,15 @@
     ::selection {
         background: light-dark(#164785, #ffda8c);
         color: light-dark(white, #102342);
+        text-shadow: none;
     }
     button,
     label,
-    .icon,
+    .sr-only,
+    .skip-link,
+    .home-link,
+    svg,
+    canvas,
     .project-art {
         -webkit-user-select: none;
         user-select: none;
@@ -550,6 +555,8 @@
         border-bottom: 1px solid var(--line);
     }
     .intro-greeting {
+        /* 大字的选区会伸出行框，保持上一行在选中时也完整可见。 */
+        position: relative;
         display: block;
         font-size: clamp(1.15rem, 5.6cqw, 1.6rem);
         font-weight: 600;
@@ -716,6 +723,11 @@
         min-width: 0;
         container-type: inline-size;
 
+        h3,
+        p {
+            -webkit-user-select: text;
+            user-select: text;
+        }
         &::before {
             content: "";
             position: absolute;

@@ -19,6 +19,22 @@ function syncScene() {
     scene?.update(dark, root.hasAttribute("data-motion"));
 }
 
+// 保留封面拖动和触屏长按链接，从作品文字起拖时优先让鼠标选字。
+for (const link of document.querySelectorAll<HTMLAnchorElement>(".project-card")) {
+    link.addEventListener("pointerdown", (event) => {
+        const text = event.target instanceof Element && event.target.closest("h3, p");
+        link.draggable = event.pointerType !== "mouse" || !text;
+    });
+    link.addEventListener("click", (event) => {
+        // 浏览器结束拖选时仍会派发 click。键盘激活和普通点击继续使用链接的默认行为。
+        if (event.detail === 0 || link.draggable) return;
+        const selection = window.getSelection();
+        if (selection && !selection.isCollapsed && link.contains(selection.anchorNode)) {
+            event.preventDefault();
+        }
+    });
+}
+
 // 首次绘制由 theme.js 恢复；原生单选表达用户选择的偏好。
 const appearanceButton = document.querySelector<HTMLButtonElement>(".appearance");
 const switcher = document.querySelector<HTMLFieldSetElement>(".theme-switcher");
