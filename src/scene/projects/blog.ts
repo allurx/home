@@ -4,312 +4,396 @@
  */
 
 import {
-    BoxGeometry,
     Color,
-    DataTexture,
+    Euler,
     Group,
-    LatheGeometry,
-    LinearFilter,
-    LinearMipmapLinearFilter,
+    Matrix4,
     Mesh,
+    MeshBasicMaterial,
     MeshStandardMaterial,
     PlaneGeometry,
+    PointLight,
     ShaderMaterial,
     SphereGeometry,
     TorusGeometry,
     Vector2,
-    Vector3,
 } from "three";
-import { createParts } from "../parts";
-import { grain } from "../surface";
+import { createParts, lathe, roundedBox } from "../parts";
+import { createPrint, grain } from "../surface";
+import { tabletop } from "./base";
 
 type Parts = ReturnType<typeof createParts>;
 
-const ivory = 0xf0e7d0;
-const sand = 0xa69073;
-const cherry = 0xd95039;
-const petrol = 0x18797a;
-const ink = 0x293242;
-const monitorX = -0.19;
-const cupX = 1.54;
-const cupZ = 0.37;
+const brass = 0xf7ba68;
+const enamel = 0x08685f;
+const ivory = 0xf7e9cb;
+const cherry = 0xcc411d;
+const cupX = 2.036;
+const cupZ = 0.416;
 
-function lathe(profile: [number, number][], sides = 40) {
-    return new LatheGeometry(
-        profile.map(([radius, y]) => new Vector2(radius, y)),
-        sides
-    );
-}
+function createEditor() {
+    const { context, texture } = createPrint(768, 480);
+    const background = context.createLinearGradient(0, 0, 768, 480);
+    background.addColorStop(0, "#273451");
+    background.addColorStop(0.62, "#10182a");
+    background.addColorStop(1, "#172539");
+    context.fillStyle = background;
+    context.fillRect(0, 0, 768, 480);
+    context.fillStyle = "#394561";
+    context.fillRect(0, 0, 768, 48);
+    for (const [i, color] of ["#ff6853", "#ffbd41", "#55de92"].entries()) {
+        context.beginPath();
+        context.arc(30 + i * 32, 24, 10, 0, Math.PI * 2);
+        context.fillStyle = color;
+        context.fill();
+    }
+    context.font = "bold 24px monospace";
+    context.fillStyle = "#c8daf5";
+    context.fillText("blog.ts", 336, 32);
 
-function createDesk() {
-    // 同一块木料沿切面展开。纹理随木结弯曲，细纤维通过 mipmap 在缩小时平滑过渡。
-    const width = 256;
-    const height = 128;
-    const data = new Uint8Array(width * height * 4);
-    for (let y = 0; y < height; y++) {
-        for (let x = 0; x < width; x++) {
-            const knot = Math.hypot((x - 69) * 0.29, y - 70);
-            const wave = 2.8 * Math.sin(x * 0.049 + y * 0.097) + 0.9 * Math.sin(x * 0.125 - y * 0.16);
-            const ring = 1.5 * y + wave + 15 * Math.exp(-knot * 0.098);
-            const fiber = 0.08 * Math.sin(ring * 1.85 + Math.sin(x / 6)) + 0.13 * Math.sin(0.31 * ring);
-            const tint = 0.805 + fiber - 0.29 * Math.cos(ring * 0.47) ** 12;
-            const offset = 4 * (y * width + x);
-            data[offset] = 201 * tint;
-            data[offset + 1] = 100 * tint ** 1.5;
-            data[offset + 2] = 46 * tint ** 2;
-            data[offset + 3] = 255;
+    const pink = "#ff79aa";
+    const aqua = "#70e9ff";
+    const green = "#aaf78c";
+    const gold = "#ffcf6b";
+    const white = "#e1e9ff";
+    const lines: [string, string][][] = [
+        [
+            [pink, "const "],
+            [aqua, "post "],
+            [pink, "= "],
+            [gold, "{"],
+        ],
+        [
+            [aqua, "  title"],
+            [white, ": "],
+            [green, '"Hello world!"'],
+            [white, ","],
+        ],
+        [
+            [aqua, "  tags"],
+            [white, ": "],
+            [green, '["Code", "Design"]'],
+        ],
+        [[gold, "}"]],
+        [],
+        [
+            [pink, "async function "],
+            [gold, "publish"],
+            [white, "() {"],
+        ],
+        [
+            [pink, "  await "],
+            [aqua, "blog."],
+            [gold, "write"],
+            [white, "(post)"],
+        ],
+        [
+            [pink, "  return "],
+            [aqua, "post.title"],
+        ],
+        [[white, "}"]],
+    ];
+    for (const [index, line] of lines.entries()) {
+        const y = 95 + index * 44;
+        context.font = "26px monospace";
+        context.fillStyle = "#8291ab";
+        context.fillText(String(index + 1), 24, y);
+        context.font = "bold 39px monospace";
+        let x = 73;
+        for (const [color, text] of line) {
+            context.fillStyle = color;
+            context.fillText(text, x, y);
+            x += context.measureText(text).width;
         }
     }
-    const maple = new DataTexture(data, width, height);
-    maple.magFilter = LinearFilter;
-    maple.minFilter = LinearMipmapLinearFilter;
-    maple.generateMipmaps = true;
-    maple.needsUpdate = true;
+    context.fillStyle = "#4698cc";
+    context.fillRect(0, 469, 768, 11);
+    return texture;
+}
 
-    // 圆角和下缘的倒角接住不同方向的光。
-    const slab = lathe(
+// 以铰链为原点，屏框、玻璃与光标随屏盖一起后仰。
+function createDisplay() {
+    const lid = new Group();
+    const frame = createParts();
+    frame.paint(roundedBox(3.08, 2, 0.095, 0.046), 0x969da7).translate(0, 1, 0);
+    frame.paint(roundedBox(3.045, 1.963, 0.035, 0.017), 0x12141c).translate(0, 1, 0.04);
+    frame
+        .drum(0x263e5a, 0.017, 0.007)
+        .rotateX(Math.PI / 2)
+        .translate(0, 1.949, 0.058);
+    lid.add(frame.assemble(new MeshStandardMaterial({ vertexColors: true, metalness: 0.57, roughness: 0.27 })));
+
+    // 防眩涂层散开灯泡的亮斑。光标单独闪烁，不必重复上传整张屏幕。
+    const glass = new MeshStandardMaterial({
+        color: 0x060818,
+        roughness: 0.365,
+        metalness: 0.72,
+        emissiveMap: createEditor(),
+        emissive: 0xffffff,
+    });
+    const screen = new Mesh(new PlaneGeometry(2.936, 1.835), glass);
+    screen.position.set(0, 1.014, 0.06);
+    const cursor = new Mesh(new PlaneGeometry(0.024, 0.136), new MeshBasicMaterial({ color: 0xc5f6ff }));
+    cursor.position.set(-1.065, 0.278, 0.064);
+    // 把补光放在屏幕后，让键盘接到屏幕的冷光，同时玻璃不会映出自己的光斑。
+    const spill = new PointLight(0x75bcff, 0, 2.9);
+    spill.position.set(0, 0.74, -0.26);
+    lid.add(screen, cursor, spill);
+    lid.position.set(0, 0.128, -0.856);
+    lid.rotation.x = -0.239;
+    return { lid, cursor, glass, spill };
+}
+
+function addLaptop(metal: Parts, matte: Parts) {
+    // 氧化铝机壳的上沿、触控板和指槽各自接住一道窄高光。
+    metal.paint(roundedBox(3.08, 0.118, 2.12, 0.052), 0x696e78).translate(0, 0.059, 0.16);
+    metal.paint(roundedBox(3.075, 0.048, 2.114, 0.023), 0x969aa3).translate(0, 0.102, 0.16);
+    metal.paint(roundedBox(1.168, 0.022, 0.665, 0.011), 0x424756).translate(0, 0.12, 0.795);
+    metal.box(0x828995, 1.135, 0.012, 0.635).translate(0, 0.129, 0.795);
+    metal.paint(roundedBox(0.56, 0.04, 0.036, 0.018), 0x484955).translate(0, 0.087, 1.21);
+    for (const z of [-0.61, -0.37]) matte.box(0x181821, 0.02, 0.041, 0.145).translate(1.537, 0.068, z);
+
+    matte
+        .drum(0x1b1d26, 0.075, 2.58)
+        .rotateZ(Math.PI / 2)
+        .translate(0, 0.136, -0.82);
+    matte.box(0x101016, 2.713, 0.022, 1.027).translate(0, 0.129, -0.168);
+}
+
+function createKeyboard() {
+    // 在一张图上印字。每颗键帽按自身宽度取样对应的格子，正投影到弧边和上表面。
+    const keys = createParts();
+    const key = roundedBox(0.163, 0.044, 0.153, 0.016, 3);
+    const rows = [
+        "esc F1 F2 F3 F4 F5 F6 F7 F8 F9 F10 F11 F12 • ◦",
+        "~ 1 2 3 4 5 6 7 8 9 0 - = del",
+        "tab Q W E R T Y U I O P [ ] \\",
+        "caps A S D F G H J K L ; ' enter",
+        "shift Z X C V B N M , . / shift",
+        "fn ctrl alt cmd space cmd alt ← ↑ ↓ →",
+    ];
+    const widths: Record<string, number> = { del: 2, tab: 2, caps: 2, enter: 2, shift: 2.5, space: 5 };
+    const { context, texture } = createPrint(600, 240);
+    texture.flipY = false;
+    texture.anisotropy = 4;
+    context.fillStyle = "#252832";
+    context.fillRect(0, 0, 600, 240);
+    context.fillStyle = "#e6e9f5";
+    context.font = "bold 20px monospace";
+    context.textAlign = "center";
+    for (const [row, labels] of rows.entries()) {
+        let offset = 0;
+        for (const label of labels.split(" ")) {
+            const width = widths[label] ?? 1;
+            const center = offset + width / 2;
+            if (label !== "space") context.fillText(label, 40 * center, 40 * row + 26, width * 32);
+
+            const cap = keys.paint(key.clone(), 0xffffff);
+            const uv = cap.getAttribute("uv");
+            const p = cap.getAttribute("position");
+            for (let i = 0; i < p.count; i++) {
+                uv.setXY(i, (center + (width * p.getX(i)) / 0.163) / 15, (row + 0.5 + p.getZ(i) / 0.153) / 6);
+            }
+            cap.scale((width * 0.178 - 0.015) / 0.163, 1, 1).translate(
+                (center - 7.5) * 0.178,
+                0.157,
+                row * 0.167 - 0.584
+            );
+            offset += width;
+        }
+    }
+    return keys.assemble(new MeshStandardMaterial({ map: texture, roughness: 0.62 }));
+}
+
+function addLamp(metal: Parts, ceramic: Parts) {
+    const x = -2.04;
+    ceramic
+        .paint(
+            lathe([
+                [0, 0],
+                [0.4, 0],
+                [0.443, 0.023],
+                [0.449, 0.081],
+                [0.407, 0.123],
+                [0.24, 0.164],
+                [0, 0.167],
+            ]),
+            enamel
+        )
+        .translate(x, 0, 0);
+    metal.drum(brass, 0.453, 0.032, 0.453, 40).translate(x, 0.046, 0);
+    metal.drum(brass, 0.182, 0.14, 0.125).translate(x, 0.204, 0);
+
+    // 两段平行连杆共用三个带锁紧螺帽的转轴。
+    function arm(from: Vector2, to: Vector2) {
+        const angle = Math.atan2(from.x - to.x, to.y - from.y);
+        for (const offset of [-0.069, 0.069]) {
+            metal
+                .drum(brass, 0.034, from.distanceTo(to))
+                .translate(offset, 0, 0)
+                .rotateZ(angle)
+                .translate((from.x + to.x) / 2, (from.y + to.y) / 2, 0);
+        }
+    }
+    const foot = new Vector2(x, 0.298);
+    const elbow = new Vector2(-2.566, 1.42);
+    const head = new Vector2(-2.06, 2.383);
+    arm(foot, elbow);
+    arm(elbow, head);
+    for (const joint of [foot, elbow, head]) {
+        ceramic
+            .drum(enamel, 0.117, 0.135, 0.117, 24)
+            .rotateX(Math.PI / 2)
+            .translate(joint.x, joint.y, 0);
+        metal
+            .drum(brass, 0.073, 0.178, 0.073, 24)
+            .rotateX(Math.PI / 2)
+            .translate(joint.x, joint.y, 0);
+        metal
+            .drum(0x93532b, 0.037, 0.215, 0.037, 6)
+            .rotateX(Math.PI / 2)
+            .translate(joint.x, joint.y, 0);
+    }
+
+    // 灯罩的搪瓷外壳、黄铜卷边和暖白内壁沿同一轴线倾斜。
+    const shade = lathe([
+        [0.56, 0],
+        [0.57, 0.027],
+        [0.566, 0.064],
+        [0.463, 0.32],
+        [0.39, 0.419],
+        [0.318, 0.48],
+        [0.2, 0.51],
+        [0, 0.515],
+    ]);
+    const lining = lathe([
+        [0, 0.49],
+        [0.204, 0.484],
+        [0.352, 0.394],
+        [0.44, 0.302],
+        [0.545, 0],
+    ]);
+    const rim = new TorusGeometry(0.552, 0.024, 8, 48).rotateX(Math.PI / 2);
+    const socket = metal.drum(brass, 0.176, 0.16, 0.127, 24).translate(0, 0.574, 0);
+    const light = new MeshBasicMaterial({ color: 0xffe1a8 });
+    const bulb = new Mesh(new SphereGeometry(0.204, 24, 12).translate(0, 0.11, 0), light);
+    const mount = new Matrix4()
+        .makeTranslation(head.x, head.y, 0)
+        .multiply(new Matrix4().makeRotationFromEuler(new Euler(-0.47, 0, 0.59)))
+        .multiply(new Matrix4().makeTranslation(0, -0.66, 0));
+    for (const part of [
+        ceramic.paint(shade, enamel),
+        ceramic.paint(lining, ivory),
+        metal.paint(rim, brass),
+        socket,
+        bulb.geometry,
+    ]) {
+        part.applyMatrix4(mount);
+    }
+    const glow = new PointLight(0xffaf56, 1, 4.2);
+    glow.position.set(0, -0.24, 0).applyMatrix4(mount);
+    return { bulb, glow };
+}
+
+function addPlant(matte: Parts, ceramic: Parts) {
+    const x = 2.068;
+    const z = -0.526;
+    const pot = lathe(
         [
-            [0, -1.1],
-            [2.17, -1.1],
-            [2.24, -1.065],
-            [2.34, -0.94],
-            [2.37, -0.82],
-            [2.36, -0.74],
-            [2.34, -0.71],
-            [2.29, -0.68],
-            [0, -0.68],
+            [0.256, 0],
+            [0.284, 0.024],
+            [0.362, 0.445],
+            [0.362, 0.489],
+            [0.338, 0.5],
+            [0.311, 0.489],
+            [0.313, 0.405],
         ],
         64
-    ).scale(1, 1, 0.581);
-    const p = slab.getAttribute("position");
-    const uv = slab.getAttribute("uv");
-    for (let i = 0; i < p.count; i++) {
-        uv.setXY(i, 0.5 + p.getX(i) * 0.2, 0.6 + 0.23 * p.getZ(i) + (p.getY(i) + 0.68) * 0.54);
+    );
+    const points = pot.getAttribute("position");
+    const uv = pot.getAttribute("uv");
+    for (let i = 0; i < points.count; i++) {
+        const groove = 1 + 0.03 * Math.cos(uv.getX(i) * 48 * Math.PI);
+        points.setX(i, points.getX(i) * groove);
+        points.setZ(i, points.getZ(i) * groove);
     }
-    const wood = new MeshStandardMaterial({ map: maple, bumpMap: maple, bumpScale: 0.045, roughness: 0.54 });
-    const desk = new Mesh(slab, wood);
-    desk.receiveShadow = true;
-    return desk;
-}
-
-// 保留方盒的索引，用中央一格铺平外壳，各边的细分顶点沿圆角法线展开。
-function roundedCase(width: number, height: number, depth: number, radius: number, steps: 3 | 5 = 5) {
-    const mesh = new BoxGeometry(steps, steps, steps, steps, steps, steps);
-    const positions = mesh.getAttribute("position");
-    const normals = mesh.getAttribute("normal");
-    const uv = mesh.getAttribute("uv");
-    const core = new Vector3(width, height, depth).addScalar(-2 * radius);
-    const p = new Vector3();
-    const n = new Vector3();
-    for (let i = 0; i < positions.count; i++) {
-        n.fromBufferAttribute(positions, i);
-        p.copy(n).clampScalar(-0.5, 0.5);
-        n.sub(p).normalize();
-        p.multiply(core).addScaledVector(n, radius);
-        const u = normals.getX(i) ? p.z / depth : p.x / width;
-        const v = normals.getY(i) ? p.z / depth : p.y / height;
-        uv.setXY(i, u + 0.5, v + 0.5);
-        positions.setXYZ(i, p.x, p.y, p.z);
-        normals.setXYZ(i, n.x, n.y, n.z);
-    }
-    return mesh;
-}
-
-function addComputer(parts: Parts) {
-    const { box, paint } = parts;
-    function rounded(tint: number, width: number, height: number, depth: number, radius: number) {
-        return paint(roundedCase(width, height, depth, radius), tint);
-    }
-
-    // 用分层的圆角外壳和深色内框包住显像管。
-    rounded(0x916951, 1.94, 0.23, 1.16, 0.08).translate(monitorX, -0.595, -0.41);
-    rounded(0xd3c3a4, 2.07, 2.14, 1.27, 0.18).translate(monitorX, 0.55, -0.5);
-    rounded(0x826f5e, 2.089, 2.155, 0.092, 0.045).translate(monitorX, 0.56, -0.135);
-    rounded(ivory, 2.17, 2.2, 0.43, 0.15).translate(monitorX, 0.56, 0.07);
-    rounded(sand, 1.91, 1.53, 0.32, 0.155).translate(monitorX, 0.765, 0.156);
-    rounded(0x182b2b, 1.78, 1.412, 0.31, 0.153).translate(monitorX, 0.765, 0.186);
-    box(0x66ebae, 0.13, 0.045, 0.035).translate(monitorX + 0.81, -0.306, 0.296);
-
-    // 软驱、分色铭牌和散热槽。
-    box(ink, 0.87, 0.091, 0.035).translate(monitorX + 0.45, -0.134, 0.296);
-    box(cherry, 0.224, 0.088, 0.077).translate(monitorX + 0.55, -0.306, 0.303);
-    for (const [i, stripe] of [cherry, 0xffac28, 0x49c9ae].entries()) {
-        box(stripe, 0.109, 0.222, 0.034)
-            .rotateZ(-0.29)
-            .translate(monitorX - 0.78 + i * 0.117, -0.236, 0.294);
-    }
-    for (let i = 0; i < 6; i++) {
-        box(0x89654c, 0.027, 0.415, 0.057).translate(monitorX + 1.034, 1.073, -0.94 + i * 0.125);
-        box(0x916e56, 0.068, 0.018, 0.437).translate(monitorX + 0.125 * i, 1.617, -0.636);
-    }
-
-    // 键床略暗，磨圆的键帽上缘接住光线。
-    rounded(sand, 2.044, 0.15, 0.677, 0.07).translate(monitorX, -0.621, 0.853);
-    rounded(ivory, 2.064, 0.12, 0.69, 0.053).rotateX(0.12).translate(monitorX, -0.545, 0.85);
-    box(0x66594c, 1.963, 0.018, 0.615).rotateX(0.12).translate(monitorX, -0.48, 0.85);
-    const key = roundedCase(0.149, 0.091, 0.12, 0.02, 3);
-    for (let row = 0; row < 4; row++) {
-        for (let column = 0; column < 11; column++) {
-            const space = row === 3 && column === 5;
-            if (row === 3 && column >= 3 && column <= 7 && !space) continue;
-            let tint = row === 3 ? 0xac967a : 0xf3e7d2;
-            if (column === 0 && row === 0) tint = cherry;
-            if (column === 10 || space) tint = petrol;
-            paint(key.clone(), tint)
-                .scale(space ? 5.65 : 1, 1, 1)
-                .rotateX(0.12)
-                .translate(monitorX + (column - 5) * 0.175, -0.422 - row * 0.018, 0.624 + row * 0.15);
-        }
-    }
-}
-
-interface AnimationUniforms {
-    time: { value: number };
-    night: { value: number };
-}
-
-function createScreen(uniforms: AnimationUniforms) {
-    // 用发光线段在弧形玻璃内画出字符，反光随观察角度移动。
-    const material = new ShaderMaterial({
-        uniforms: { ...uniforms },
-        vertexShader: `
-            varying vec2 point;
-            varying vec3 reflection;
-            void main() {
-                point = position.xy;
-                vec3 lens = vec3(point, 0.102 - 0.083 * dot(point, point));
-                vec3 normalView = normalize(normalMatrix * vec3(0.5 * point, 1.0));
-                reflection = reflect(vec3(0,0,-1), normalView);
-                gl_Position = projectionMatrix * modelViewMatrix * vec4(lens,1.0);
-            }`,
-        fragmentShader: `
-            varying vec2 point;
-            varying vec3 reflection;
-            uniform float time, night;
-            float stroke(vec2 p, vec2 a, vec2 b) {
-                vec2 d = b-a;
-                return length(p-a-clamp(dot(p-a,d)/dot(d,d),0.,1.)*d);
-            }
-            void main() {
-                vec2 edge = max(abs(point)-vec2(0.681,0.48),0.0);
-                if(length(edge)>0.15) discard;
-                vec2 p = point + vec2(0.07,-0.025);
-                float d = min(stroke(abs(p),vec2(0.53,0.),vec2(0.29,0.198)),
-                              stroke(p,vec2(-0.102,-0.29),vec2(0.102,0.29)));
-                if(cos(3.7*time)>-0.24) d = min(d,stroke(p,vec2(0.596,-0.236),vec2(0.72,-0.236)));
-                float aa = max(fwidth(d)*0.65,0.002);
-                float phosphor = 1.0-smoothstep(0.048-aa,0.048+aa,d);
-                float halo = exp(-d*15.0) * (0.21+0.22*night);
-                vec3 glow = vec3(0.18,1.0,0.63)*(phosphor+halo);
-                vec3 glass = vec3(0.01,0.042,0.049)*(1.0-dot(point,point));
-                float sky = smoothstep(-0.37,0.25,reflection.y-0.23*reflection.x);
-                float scan = 1.0-smoothstep(0.006,0.018,fwidth(point.y));
-                glow *= 1.0+0.14*sin(point.y*222.)*scan;
-                gl_FragColor = vec4(glass + glow + vec3(0.16,0.278,0.30)*sky*(1.0-0.66*night),1.);
-                #include <colorspace_fragment>
-            }`,
-    });
-    const screen = new Mesh(new PlaneGeometry(1.68, 1.27, 16, 12), material);
-    screen.position.set(monitorX, 0.765, 0.335);
-    return screen;
-}
-
-function addPlant({ drum, paint }: Parts) {
-    const x = -1.809;
-    const z = -0.14;
-    const pot = lathe([
-        [0.25, -0.69],
-        [0.273, -0.672],
-        [0.351, -0.327],
-        [0.398, -0.314],
-        [0.4, -0.208],
-        [0.376, -0.192],
-        [0.339, -0.194],
-        [0.332, -0.275],
-    ]);
-    paint(pot, 0xd06f43).translate(x, 0, z);
-    drum(0x4a3124, 0.333, 0.052).translate(x, -0.25, z);
+    pot.computeVertexNormals();
+    ceramic.paint(pot, ivory).translate(x, 0, z);
+    matte.drum(0x493427, 0.317, 0.049).translate(x, 0.435, z);
 
     // 叶片从根部向外展开，中央沿叶脉轻折，两翼在叶尖收拢。
     const base = new Color(0x124934);
     const dye = new Color();
     for (let i = 0; i < 12; i++) {
-        const length = 1.265 - i * 0.041;
-        const spread = 0.11 + 0.061 * i;
-        const leaf = paint(new SphereGeometry(1, 12, 10), 0xffffff);
+        const length = 1.36 - i * 0.039 + 0.16 * Math.sin(4.1 * i);
+        const spread = 0.11 + 0.058 * i;
+        const leaf = matte.paint(new SphereGeometry(1, 12, 10), 0xffffff);
         const points = leaf.getAttribute("position");
         const colors = leaf.getAttribute("color");
         for (let j = 0; j < points.count; j++) {
             const t = (points.getY(j) + 1) / 2;
             const u = points.getX(j);
-            const curl = spread * (0.31 * t + 0.66 * t * t);
+            const curl = spread * (0.21 * t + 0.77 * t * t);
             points.setXYZ(
                 j,
-                u * 0.195 * (1.1 - 0.52 * t),
-                length * t * (1 - spread * t * 0.73),
+                u * 0.219 * (1.1 - 0.56 * t) + t * t * 0.185 * Math.sin(i * 3.71),
+                length * t * (1 - spread * t * 0.68),
                 curl + 0.062 * Math.abs(u) + points.getZ(j) * 0.022
             );
-            dye.setHex(i % 3 === 0 ? 0xb8e153 : 0x6ad754).lerp(base, 1 - t);
-            dye.multiplyScalar(1.0 + u * 0.3 + (Math.abs(u) < 0.01 ? 0.18 : 0));
+            dye.setHex(i % 3 === 0 ? 0xb4d64d : 0x53b35e).lerp(base, 1 - t);
+            dye.multiplyScalar(1.0 + u * 0.3 + (Math.abs(u) < 0.01 ? 0.31 : 0));
             colors.setXYZ(j, dye.r, dye.g, dye.b);
         }
         leaf.computeVertexNormals();
-        leaf.rotateY(i * 2.4).translate(x, -0.263, z);
+        leaf.rotateY(i * 2.4).translate(x, 0.42, z);
     }
 }
 
 function addMug({ drum, paint }: Parts) {
-    // 杯壁沿口翻回内部，保留胎体厚度和一圈露白的釉边。
     const saucer = lathe([
-        [0, -0.68],
-        [0.4, -0.675],
-        [0.508, -0.617],
-        [0.51, -0.596],
-        [0.5, -0.583],
-        [0.379, -0.613],
-        [0, -0.613],
+        [0, 0],
+        [0.36, 0],
+        [0.474, 0.055],
+        [0.478, 0.084],
+        [0.46, 0.101],
+        [0.32, 0.059],
+        [0, 0.059],
     ]);
-    paint(saucer, 0x329998).translate(cupX, 0, cupZ);
+    paint(saucer, ivory).translate(cupX, 0, cupZ);
     const cup = lathe([
-        [0.23, -0.614],
-        [0.265, -0.599],
-        [0.296, -0.54],
-        [0.329, -0.36],
-        [0.351, -0.16],
-        [0.362, -0.03],
-        [0.354, -0.005],
-        [0.326, -0.005],
-        [0.32, -0.123],
+        [0.24, 0.057],
+        [0.262, 0.075],
+        [0.267, 0.11],
+        [0.334, 0.167],
+        [0.374, 0.28],
+        [0.385, 0.485],
+        [0.375, 0.676],
+        [0.365, 0.695],
+        [0.341, 0.698],
+        [0.327, 0.676],
+        [0.325, 0.581],
     ]);
     paint(cup, cherry).translate(cupX, 0, cupZ);
     const rim = cup.getAttribute("color");
     const points = cup.getAttribute("position");
-    const uv = cup.getAttribute("uv");
     const glaze = new Color();
     for (let i = 0; i < points.count; i++) {
-        const y = points.getY(i);
-        const streak = Math.sin(6 * Math.PI * uv.getX(i) + y);
-        glaze.setHex(y > -0.02 ? ivory : cherry).multiplyScalar(1.13 + y * 0.94 + 0.083 * streak);
+        const h = points.getY(i);
+        const flow = 0.07 * Math.cos(17 * Math.atan2(points.getX(i), points.getZ(i)) + h);
+        glaze.setHex(h > 0.68 || h < 0.1 ? ivory : cherry).multiplyScalar(0.19 + 1.6 * h + flow);
         rim.setXYZ(i, glaze.r, glaze.g, glaze.b);
     }
-    paint(new TorusGeometry(0.174, 0.051, 12, 24), cherry).translate(cupX + 0.387, -0.296, cupZ);
-    drum(0x391811, 0.325, 0.024, 0.325, 40).translate(cupX, -0.066, cupZ);
-    paint(new TorusGeometry(0.313, 0.012, 6, 40), 0xb77843)
-        .rotateX(Math.PI / 2)
-        .translate(cupX, -0.055, cupZ);
 
-    // 杯身藏着一张笑脸。
-    for (const side of [-1, 1]) {
-        paint(new SphereGeometry(0.039, 10, 6), ink)
-            .scale(1, 1, 0.45)
-            .translate(cupX + side * 0.116, -0.255, cupZ + 0.315);
-    }
-    paint(new TorusGeometry(0.081, 0.019, 6, 12, Math.PI), ink)
-        .rotateZ(Math.PI)
-        .translate(cupX, -0.319, cupZ + 0.324);
+    paint(new TorusGeometry(0.178, 0.047, 10, 28), cherry)
+        .rotateY(0.35)
+        .translate(cupX + 0.386, 0.411, cupZ - 0.141);
+    drum(0x2c1208, 0.328, 0.027, 0.328, 40).translate(cupX, 0.6, cupZ);
+    paint(new TorusGeometry(0.309, 0.019, 6, 44), 0xbc7239)
+        .rotateX(Math.PI / 2)
+        .translate(cupX, 0.608, cupZ);
 }
 
-function createSteam(uniforms: AnimationUniforms) {
+function createSteam(uniforms: { time: { value: number }; night: { value: number } }) {
     const vapor = new ShaderMaterial({
         uniforms: { ...uniforms, noiseMap: { value: grain } },
         transparent: true,
@@ -335,45 +419,63 @@ function createSteam(uniforms: AnimationUniforms) {
                 float spread=0.085+0.062*sin(1.5*up);
                 float mist=1.0-smoothstep(0.,width,abs(abs(x)-spread));
                 float density=mist*smoothstep(0.0,0.13,h)*(1.0-smoothstep(0.16,0.98,h));
-                vec3 color=mix(vec3(0.31,0.32,0.35),vec3(0.87,0.9,1.0),night);
-                gl_FragColor=vec4(color,density*(0.54+swirl));
+                vec3 color=mix(vec3(0.86,0.81,0.74),vec3(0.78,0.83,1.0),night);
+                gl_FragColor=vec4(color,density*(0.26+swirl));
                 #include <colorspace_fragment>
             }`,
     });
     const mesh = new Mesh(new PlaneGeometry(1.03, 1.18), vapor);
-    mesh.position.set(cupX, 0.529, cupZ);
+    mesh.position.set(cupX, 1.23, cupZ);
     return mesh;
 }
 
 export function createBlog() {
     const group = new Group();
+    const desk = new Group();
+    desk.position.y = tabletop.y;
+    group.add(desk);
+
+    const aluminum = createParts();
     const matte = createParts();
     const ceramic = createParts();
-    addComputer(matte);
-    addPlant(matte);
+    const fittings = createParts();
+    addLaptop(aluminum, matte);
+    const display = createDisplay();
+    const lamp = addLamp(fittings, ceramic);
+    addPlant(matte, ceramic);
     addMug(ceramic);
-    const housing = new MeshStandardMaterial({
-        vertexColors: true,
-        roughness: 0.79,
-        map: grain,
-        bumpMap: grain,
-        bumpScale: 0.027,
-    });
-    const glaze = new MeshStandardMaterial({ vertexColors: true, roughness: 0.245 });
+
     const uniforms = { time: { value: 0 }, night: { value: 0 } };
-    group.add(
-        createDesk(),
-        matte.assemble(housing),
-        ceramic.assemble(glaze),
-        createScreen(uniforms),
+    desk.add(
+        aluminum.assemble(
+            new MeshStandardMaterial({ vertexColors: true, metalness: 0.62, roughness: 0.41, roughnessMap: grain })
+        ),
+        fittings.assemble(new MeshStandardMaterial({ vertexColors: true, metalness: 0.76, roughness: 0.26 })),
+        ceramic.assemble(
+            new MeshStandardMaterial({
+                vertexColors: true,
+                roughness: 0.235,
+                roughnessMap: grain,
+                bumpMap: grain,
+                bumpScale: 0.004,
+            })
+        ),
+        matte.assemble(new MeshStandardMaterial({ vertexColors: true, roughness: 0.78, map: grain })),
+        lamp.bulb,
+        lamp.glow,
+        createKeyboard(),
+        display.lid,
         createSteam(uniforms)
     );
 
     function update(time: number, night: number) {
         uniforms.time.value = time;
         uniforms.night.value = night;
+        display.cursor.visible = Math.cos(time * 5.6) >= 0;
+        display.glass.emissiveIntensity = 1 + 0.28 * night;
+        display.spill.intensity = 0.3 + 1.25 * night;
+        lamp.glow.intensity = 2.3 + 6.3 * night;
     }
-
     update(0, 0);
     return { group, update };
 }

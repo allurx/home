@@ -711,8 +711,8 @@
         &::before {
             content: "";
             position: absolute;
-            inset: -62% -14% -65%;
-            background: radial-gradient(ellipse closest-side, light-dark(#f7fbffde, #161738ad) 32%, transparent);
+            inset: -32% -35% -75%;
+            background: radial-gradient(ellipse 50% 45% at 50% 41%, light-dark(#d9efff99, #16173896) 40%, transparent);
             pointer-events: none;
             z-index: -1;
         }

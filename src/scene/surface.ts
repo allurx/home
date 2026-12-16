@@ -4,6 +4,7 @@
  */
 
 import {
+    CanvasTexture,
     Color,
     DataTexture,
     LinearFilter,
@@ -55,6 +56,17 @@ function createGrain() {
 }
 
 export const grain = createGrain();
+
+export function createPrint(width: number, height: number) {
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = height;
+    const context = canvas.getContext("2d");
+    if (!context) throw new Error("无法绘制作品模型的印刷纹理");
+    const texture = new CanvasTexture(canvas);
+    texture.colorSpace = SRGBColorSpace;
+    return { context, texture };
+}
 
 // 扫描材质的底色已包含采集对象的颜色。在线性空间校准亮度，保留每片瓦和每块石头的色差。
 export function createIslandSurfaces(requestFrame: () => void) {

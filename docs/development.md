@@ -34,7 +34,7 @@ npm run preview
 | [public/theme.js](../public/theme.js)             | 首次绘制前恢复已保存的主题偏好       |
 | [public/icons/](../public/icons/)                 | 界面 SVG 图标集合与 favicon          |
 | [public/illustrations/](../public/illustrations/) | 云纹理、背景插画和作品静态封面       |
-| [public/materials/](../public/materials/)         | 风车岛的底色与法线贴图               |
+| [public/materials/](../public/materials/)         | 风车岛与作品模型的底色和法线贴图     |
 | [public/fonts/](../public/fonts/)                 | 本地字体和许可                       |
 | [public/](../public/)                             | 分享图片、搜索引擎文件和响应头配置   |
 | [vite.config.ts](../vite.config.ts)               | Vite 构建配置                        |
@@ -46,4 +46,4 @@ npm run preview
 
 云海使用[《动态云朵》](https://steamcommunity.com/sharedfiles/filedetails/?id=2002613179)中的云纹理，原文件为 `cloud10.png`。修改云海或风车岛后，检查滚动时的前后景、昼夜切换、触控和键盘旋转、暂停及恢复。分享图 `public/og-image.jpg` 是单独保存的首页场景截图。
 
-风车岛的[木材](https://polyhaven.com/a/rough_wood)、[墙面](https://polyhaven.com/a/plaster_stone_wall_01)、[岩石](https://polyhaven.com/a/rock_face_03)和[草地](https://polyhaven.com/a/leafy_grass)贴图来自 Poly Haven，采用 [CC0](https://polyhaven.com/license)。更换时成对更新底色图与同名的 `-normal.webp` 法线图，并在[材质配置](../src/scene/surface.ts)中核对亮度和凹凸强度。
+风车岛与作品模型共用的[木材](https://polyhaven.com/a/rough_wood)、[墙面](https://polyhaven.com/a/plaster_stone_wall_01)、[岩石](https://polyhaven.com/a/rock_face_03)和[草地](https://polyhaven.com/a/leafy_grass)贴图来自 Poly Haven，采用 [CC0](https://polyhaven.com/license)。更换时成对更新底色图与同名的 `-normal.webp` 法线图，并在[材质配置](../src/scene/surface.ts)中核对亮度和凹凸强度。

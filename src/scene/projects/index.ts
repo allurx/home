@@ -8,17 +8,24 @@ import type { DataTexture, WebGLRenderer } from "three";
 import { lightModel } from "../lighting";
 import { createModelPass } from "../model-pass";
 import { yieldToBrowser } from "../scheduling";
+import type { IslandSurfaces } from "../surface";
 import { createAura } from "./aura";
+import { createBase } from "./base";
 import { createBlog } from "./blog";
 import { createPlayground } from "./playground";
 
 const models = { playground: createPlayground, aura: createAura, blog: createBlog };
 
 // 所有作品共用主画布。链接在文档流中的位置就是模型的绘制区域。
-export async function createProjectGallery(renderer: WebGLRenderer, reflection: DataTexture | null) {
+export async function createProjectGallery(
+    renderer: WebGLRenderer,
+    reflection: DataTexture | null,
+    surfaces: IslandSurfaces
+) {
     const camera = new OrthographicCamera(-3.5, 3.5, 2.2, -2.2, 0.1, 35);
     camera.position.set(5, 5.6, 13);
     camera.lookAt(0, 0, 0);
+    const base = createBase(surfaces.beams);
 
     const entries = await Promise.all(
         Object.entries(models).map(async ([id, createModel]) => {
@@ -30,7 +37,8 @@ export async function createProjectGallery(renderer: WebGLRenderer, reflection: 
             await yieldToBrowser();
 
             const scene = new Scene();
-            const model = createModel();
+            const model = createModel(surfaces);
+            model.group.add(base.clone());
             const updateLighting = lightModel(scene, reflection, false);
             scene.add(model.group);
             return { slot, link, model, updateLighting, emphasis: 0, render: createModelPass(renderer, scene, camera) };

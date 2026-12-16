@@ -5,304 +5,321 @@
 
 import {
     BoxGeometry,
-    BufferGeometry,
+    CatmullRomCurve3,
     Color,
-    Data3DTexture,
     DoubleSide,
-    Float32BufferAttribute,
     Group,
-    LinearFilter,
     Mesh,
-    MeshLambertMaterial,
     MeshStandardMaterial,
     PlaneGeometry,
-    RedFormat,
-    RepeatWrapping,
-    ShaderMaterial,
+    PointLight,
+    SphereGeometry,
+    TorusGeometry,
+    Vector3,
 } from "three";
-import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
-import { mergeVertices } from "three/addons/utils/BufferGeometryUtils.js";
-import { createParts } from "../parts";
-import { grain } from "../surface";
+import { createParts, roundedBox } from "../parts";
+import { createPrint, grain } from "../surface";
+import { tabletop } from "./base";
 
-const gold = 0xf6b345;
-const topWidth = 1.84;
+const gold = 0xffbf58;
+const leather = 0x153d4f;
+const pageWidth = 1.92;
+const pageDepth = 2.32;
 
-function pageHeight(x: number, z: number, width: number, lift: number) {
-    const u = Math.abs(x) / width;
-    const arch = 0.18 * (1 - Math.exp(-9 * u)) * (1 - 0.81 * u);
-    const curl = u + 0.19 * Math.sin(u * Math.PI * 2) - (x / width) * z * 0.14 + u * u * z * z * 0.12;
-    return 0.31 * u + arch + lift * curl;
+// 同一张展开图印在左右两页，书口和书脊的阴影由纸面本身产生。
+function printAtlas() {
+    const { context: ctx, texture } = createPrint(1024, 640);
+    ctx.fillStyle = "#ffefd0";
+    ctx.fillRect(0, 0, 1024, 640);
+    ctx.strokeStyle = "#ad7031";
+    for (const x of [0, 512]) {
+        ctx.lineWidth = 3;
+        ctx.strokeRect(x + 30, 30, 452, 580);
+        ctx.lineWidth = 1;
+        ctx.strokeRect(x + 37, 37, 438, 566);
+    }
+
+    // 铜版星图的同心刻度、经线与星群。
+    ctx.save();
+    ctx.translate(256, 308);
+    const circle = (radius: number) => {
+        ctx.beginPath();
+        ctx.arc(0, 0, radius, 0, 2 * Math.PI);
+        ctx.stroke();
+    };
+    ctx.lineWidth = 6;
+    circle(183);
+    ctx.fillStyle = "#193f59";
+    ctx.fill();
+    ctx.strokeStyle = "#e9b965";
+    ctx.lineWidth = 1.4;
+    for (const r of [60, 120, 160, 173]) circle(r);
+    for (let i = 0; i < 120; i++) {
+        ctx.rotate(Math.PI / 60);
+        ctx.beginPath();
+        ctx.moveTo(0, i % 10 === 0 ? 0 : 164);
+        ctx.lineTo(0, 174);
+        ctx.stroke();
+    }
+    ctx.fillStyle = "#ffedac";
+    for (let i = 0; i < 94; i++) {
+        const r = 155 * Math.sqrt(i / 94);
+        ctx.beginPath();
+        ctx.arc(r * Math.sin(i * 8.26), r * Math.cos(i * 8.26), i % 7 === 0 ? 5 : 2, 0, 2 * Math.PI);
+        ctx.fill();
+    }
+    ctx.restore();
+    ctx.fillStyle = "#844a22";
+    ctx.textAlign = "center";
+    ctx.font = "italic 34px Georgia, serif";
+    ctx.fillText("The Night Sky", 256, 98);
+    ctx.fillText("I   ·   The Observatory", 768, 110);
+    ctx.font = "21px Georgia, serif";
+    ctx.fillText("P L A T E    I", 256, 552);
+
+    // 用实际的排印保留字间空隙和行末的参差，缩小时由 mipmap 过滤。
+    ctx.textAlign = "left";
+    ctx.fillStyle = "#423128";
+    ctx.font = "22px Georgia, serif";
+    const lines = [
+        "At dusk the last boat left the harbour.",
+        "One by one the windows on the hill",
+        "turned gold. From the top of the tower",
+        "the sea seemed to go on forever.",
+        "     We opened the atlas on the old oak",
+        "table and traced the narrow path of",
+        "the moon between the islands of light.",
+        "The brass wheels began to turn.",
+        "     A small blue world rose from the",
+        "fold in the paper. Round it sailed a",
+        "fleet of little moons, each following",
+        "a line as fine as a golden thread.",
+    ];
+    for (const [i, line] of lines.entries()) ctx.fillText(line, 574, 169 + i * 33, 389);
+
+    texture.anisotropy = 4;
+    return texture;
 }
 
 function createBook() {
     const cover = createParts();
     const brass = createParts();
-    const { paint, assemble } = createParts();
-    const leather = 0x383369;
-    cover.drum(leather, 0.184, 2.34).rotateX(Math.PI / 2);
-    for (const z of [-1.12, -0.86, 0.86, 1.12]) {
-        brass
-            .drum(gold, 0.196, 0.045)
-            .rotateX(Math.PI / 2)
-            .translate(0, 0, z);
-    }
+    const paper = createParts();
+    const print = createParts();
+    cover.drum(leather, 0.112, 2.53, 0.112, 24).rotateX(Math.PI / 2);
+    const board = roundedBox(2.19, 0.12, 2.51, 0.044);
+    const corner = roundedBox(0.22, 0.144, 0.25, 0.028, 3);
 
-    const board = mergeVertices(new RoundedBoxGeometry(2.17, 0.15, 2.28, 2, 0.045));
-    const corner = mergeVertices(new RoundedBoxGeometry(0.16, 0.172, 0.21, 1, 0.032));
     for (const side of [-1, 1]) {
-        const angle = side * 0.145;
+        const tilt = side * 0.044;
         cover
-            .paint(new BufferGeometry().copy(board), leather)
-            .translate(side * 1.08, 0, 0)
-            .rotateZ(angle);
+            .paint(board.clone(), leather)
+            .translate(side * 1.095, 0, 0)
+            .rotateZ(tilt);
         cover
-            .box(0x76659b, 2.13, 0.036, 2.24)
-            .translate(side * 1.08, 0.091, 0)
-            .rotateZ(angle);
-        for (const z of [-1, 1]) {
+            .box(0x286276, 2.12, 0.025, 2.44)
+            .translate(side * 1.08, 0.071, 0)
+            .rotateZ(tilt);
+        for (const end of [-1, 1]) {
             brass
-                .paint(new BufferGeometry().copy(corner), gold)
-                .translate(side * 2.1, 0.002, z * 1.047)
-                .rotateZ(angle);
+                .paint(corner.clone(), gold)
+                .translate(side * 2.095, 0, end * 1.143)
+                .rotateZ(tilt);
             brass
-                .box(gold, 2.03, 0.015, 0.012)
-                .translate(side * 1.076, 0.015, z * 1.143)
-                .rotateZ(angle);
+                .box(gold, 2.05, 0.014, 0.013)
+                .translate(side * 1.04, 0, end * 1.256)
+                .rotateZ(tilt);
         }
 
-        // 书脊压实，越往外纸页越松。每层用一块分段的薄长方体保留前缘厚度。
-        function pages(width: number, height: number, thickness: number, lift: number, color: number) {
-            const layers = thickness > 0.1 ? 12 : 1;
-            const sheet = paint(new BoxGeometry(width, thickness, 2.04, 24, layers, 6), color);
-            const vertices = sheet.getAttribute("position");
+        // 从书脊往外，纸叠逐渐蓬松，最上面的几张纸在靠近书角处卷起。
+        function pages(width: number, bottom: number, thickness: number, lift: number, tint: number, printed = false) {
+            const layers = thickness > 0.1 ? 24 : 1;
+            const sheet = (printed ? print : paper).paint(
+                new BoxGeometry(width, thickness, pageDepth, 30, layers, 8),
+                tint
+            );
+            const points = sheet.getAttribute("position");
             const colors = sheet.getAttribute("color");
-            const paper = new Color(color);
-            const crease = new Color(0xa57454);
-            const shade = new Color();
-            for (let i = 0; i < vertices.count; i++) {
-                const x = vertices.getX(i) + side * width * 0.5;
-                const z = vertices.getZ(i);
-                const y = height + pageHeight(x, z, width, lift);
-                const row = Math.round((vertices.getY(i) / thickness + 0.5) * layers);
-                const trim = layers > 1 ? 0.004 * Math.sin(row * 3.8) : 0;
-                vertices.setXYZ(i, x, vertices.getY(i) + y, z * (1 + trim));
-
-                // 折痕在书脊附近最深。厚纸叠的断面按纸层明暗交替。
-                const edge = layers > 1 && row % 2 ? 0.46 + 0.12 * Math.cos(row * 7) : 0;
-                shade.lerpColors(paper, crease, edge + 0.51 * Math.exp(-Math.abs(x) * 6));
-                colors.setXYZ(i, shade.r, shade.g, shade.b);
+            const uv = sheet.getAttribute("uv");
+            const color = new Color();
+            for (let i = 0; i < points.count; i++) {
+                const u = 0.5 + (side * points.getX(i)) / width;
+                const z = points.getZ(i);
+                const t = 0.5 + points.getY(i) / thickness;
+                const row = Math.round(layers * t);
+                const edge = layers > 1 ? 0.007 * Math.sin(4.9 * row) : 0;
+                const arch = (1 - Math.exp(-8 * u)) * (1 - 0.88 * u);
+                const curl = u * (0.68 + 0.32 * u - 0.17 * side * z) + 0.12 * Math.sin(2 * Math.PI * u);
+                const h = bottom + t * thickness;
+                points.setXYZ(
+                    i,
+                    side * u * (width + edge),
+                    h + 0.097 * u + 0.53 * h * arch + lift * curl,
+                    z * (1 + edge)
+                );
+                if (printed) uv.setXY(i, 0.5 + 0.5 * side * u, 0.5 - z / pageDepth);
+                const layerShade = layers > 1 && row % 2 ? 0.67 + 0.08 * Math.sin(row * 8) : 1;
+                color.setHex(tint).multiplyScalar(layerShade * (1 - 0.55 * Math.exp(-u * 8)));
+                colors.setXYZ(i, color.r, color.g, color.b);
             }
             sheet.computeVertexNormals();
         }
-        pages(2.065, 0.225, 0.22, 0, 0xffedca);
-        pages(2.035, 0.37, 0.077, 0, 0xffe2ad);
-        pages(2.015, 0.426, 0.035, 0.084, 0xffebc6);
-        pages(1.965, 0.45, 0.022, 0.232, 0xffe2c4);
-        const lift = side > 0 ? 0.39 : 0.47;
-        pages(topWidth, 0.469, 0.018, lift, 0xfff5de);
-
-        // 章节装饰和墨线沿最上层纸面的弧度排布。
-        function imprint(x: number, z: number, length: number, depth: number, tint: number, angle = 0) {
-            const mark = paint(new PlaneGeometry(length, depth, Math.ceil(length * 10)), tint);
-            mark.rotateX(-Math.PI / 2)
-                .rotateY(angle)
-                .translate(x, 0, z);
-            const positions = mark.getAttribute("position");
-            for (let i = 0; i < positions.count; i++) {
-                positions.setY(i, 0.49 + pageHeight(positions.getX(i), positions.getZ(i), topWidth, lift));
-            }
-            mark.computeVertexNormals();
-        }
-        const center = side * 0.94;
-        for (let line = 0; line < 6; line++) {
-            const end = line === 5 ? 0.27 * side : 0.63;
-            let x = line === 0 ? -0.47 : -0.63;
-            while (x < end - 0.06) {
-                const width = Math.min(end - x, 0.21 + 0.109 * Math.sin(line * 5 + x * 17 + side));
-                imprint(center + x + width / 2, -0.15 + line * 0.165, width, 0.041, 0x947a64);
-                x += width + 0.035;
-            }
-        }
-        imprint(center, -0.55, 0.19, 0.19, 0xc08531, Math.PI / 4);
-        for (const offset of [-0.41, 0.41]) imprint(center + offset, -0.55, 0.35, 0.036, 0xb3792d);
+        pages(2.09, 0.087, 0.28, 0, 0xeac593);
+        pages(2.073, 0.367, 0.048, 0.014, 0xffe8b5);
+        pages(2.047, 0.415, 0.026, 0.065, 0xf2d79d);
+        pages(2.012, 0.441, 0.017, 0.128, 0xffedc9);
+        pages(1.97, 0.458, 0.012, 0.204, 0xffdfaf);
+        pages(pageWidth, 0.47, 0.012, side < 0 ? 0.34 : 0.3, 0xffffff, true);
     }
     const book = new Group();
     book.add(
         cover.assemble(
             new MeshStandardMaterial({
                 vertexColors: true,
-                roughness: 0.76,
                 map: grain,
                 bumpMap: grain,
-                bumpScale: 0.025,
+                bumpScale: 0.032,
+                roughness: 0.58,
             })
         ),
-        brass.assemble(new MeshStandardMaterial({ vertexColors: true, roughness: 0.32, metalness: 0.36 })),
-        assemble(new MeshLambertMaterial({ vertexColors: true, map: grain, bumpMap: grain, bumpScale: 0.009 }))
+        brass.assemble(new MeshStandardMaterial({ vertexColors: true, roughness: 0.28, metalness: 0.78 })),
+        paper.assemble(new MeshStandardMaterial({ vertexColors: true, roughness: 0.94, map: grain })),
+        print.assemble(
+            new MeshStandardMaterial({
+                vertexColors: true,
+                roughness: 0.9,
+                map: printAtlas(),
+                bumpMap: grain,
+                bumpScale: 0.009,
+            })
+        )
     );
     return book;
 }
 
-function createSky() {
-    const { drum, paint, assemble } = createParts();
-    const moon = paint(new BoxGeometry(1, 1, 0.11, 6, 24), gold);
-    const points = moon.getAttribute("position");
-    const colors = moon.getAttribute("color");
+function createRibbon() {
+    // 织带从书口滑到台面，再沿镶边垂下。末端的缺口随弧线一起弯曲。
+    const path = new CatmullRomCurve3([
+        new Vector3(0, -0.47, 1.14),
+        new Vector3(0.03, -0.48, 1.27),
+        new Vector3(0.1, -0.57, 1.33),
+        new Vector3(0.16, -0.91, 1.36),
+        new Vector3(0.22, -1.005, 1.45),
+        new Vector3(0.36, -1.004, 1.75),
+        new Vector3(0.43, -1.056, 1.831),
+        new Vector3(0.52, -1.307, 1.854),
+    ]);
+    const silk = createParts();
+    const ribbon = silk.paint(new PlaneGeometry(1, 1, 8, 30), 0xb11821);
+    const points = ribbon.getAttribute("position");
+    const colors = ribbon.getAttribute("color");
+    const color = new Color();
     for (let i = 0; i < points.count; i++) {
-        const v = points.getY(i) * 2;
-        const outer = Math.sqrt(1 - v * v);
-        const inner = 0.48 * (1 - v * v);
-        const u = points.getX(i) + 0.5;
-        const bevel = Math.sin(u * Math.PI) * outer;
-        points.setX(i, 0.2 - 0.44 * (outer + u * (inner - outer)));
-        points.setZ(i, points.getZ(i) * (0.55 + bevel));
-        colors.setXYZ(i, 1, 0.35 + 0.48 * u, 0.04 + 0.31 * u * u);
+        const edge = points.getX(i);
+        const t = 0.5 - points.getY(i);
+        const u = t - (0.5 - Math.abs(edge)) * Math.max(0, t - 0.83) * 0.72;
+        const p = path.getPoint(u);
+        points.setXYZ(i, p.x + 0.24 * edge, p.y + 0.008 * edge, p.z - 0.06 * edge);
+        color.setHex(Math.abs(edge) === 0.375 ? gold : 0xc52126).multiplyScalar(1 + edge * 0.34);
+        colors.setXYZ(i, color.r, color.g, color.b);
     }
-    moon.computeVertexNormals();
-    moon.rotateZ(0.5).rotateY(0.32).translate(2.21, 1.27, -1.05);
-
-    function star(x: number, y: number, z: number, size: number) {
-        for (let i = 0; i < 4; i++) {
-            const length = size * (i % 2 ? 0.72 : 1);
-            drum(0xffc728, size * 0.35, length, 0, 4)
-                .translate(0, length * 0.5, 0)
-                .rotateZ((i * Math.PI) / 2)
-                .rotateY(0.36)
-                .translate(x, y, z);
-        }
-    }
-    star(-2.49, 0.87, 0.12, 0.27);
-    star(-1.35, 1.67, 0.05, 0.13);
-    star(-0.38, 1.54, -0.24, 0.27);
-    star(0.38, 1.67, -0.3, 0.13);
-    star(2.49, 0.75, 0.12, 0.2);
-    const sky = assemble(
-        new MeshStandardMaterial({ vertexColors: true, roughness: 0.32, metalness: 0.22, emissive: 0xffa523 })
+    ribbon.computeVertexNormals();
+    return silk.assemble(
+        new MeshStandardMaterial({ vertexColors: true, side: DoubleSide, roughness: 0.48, map: grain })
     );
-    sky.castShadow = false;
-    return sky;
 }
 
-// 在书下的一小片区域采样云雾厚度。三维噪声在本地一次生成，首帧不依赖异步图片加载。
-function createCloudBank() {
-    let seed = 7351;
-    const values = new Uint8Array(32 ** 3);
-    for (let i = 0; i < values.length; i++) {
-        seed = Math.imul(1664525, seed) + 1013904223;
-        values[i] = seed >>> 24;
+function createOrrery() {
+    const frame = createParts();
+    const brass = new MeshStandardMaterial({ vertexColors: true, roughness: 0.27, metalness: 0.81 });
+    const enamel = new MeshStandardMaterial({ vertexColors: true, map: grain, roughness: 0.26, metalness: 0.15 });
+    const axis = new Group();
+    axis.position.set(-0.067, 0.825, -0.39);
+    axis.rotation.y = 0.27;
+
+    // 书缝里的转轴、带刻度的子午环和两道黄铜轨道。
+    frame.drum(0xac6332, 0.064, 1.07, 0.05, 20).translate(0, -0.61, 0);
+    for (const y of [-0.87, -0.79, -0.46]) frame.drum(gold, 0.102, 0.053, 0.099, 24).translate(0, y, 0);
+    frame.paint(new TorusGeometry(0.84, 0.031, 8, 80), gold);
+    for (let i = 0; i < 48; i++) {
+        const h = i % 4 === 0 ? 0.106 : 0.055;
+        frame
+            .box(gold, 0.018, h, 0.028)
+            .translate(0, 0.84 - h / 2, 0)
+            .rotateZ((i * Math.PI) / 24);
     }
-    const noise = new Data3DTexture(values, 32, 32, 32);
-    noise.format = RedFormat;
-    noise.wrapS = noise.wrapT = noise.wrapR = RepeatWrapping;
-    noise.magFilter = noise.minFilter = LinearFilter;
-    noise.needsUpdate = true;
+    frame.paint(new SphereGeometry(0.065, 14, 8), gold).translate(0, 0.9, 0);
+    axis.add(frame.assemble(brass));
 
-    const night = { value: 0 };
-    const material = new ShaderMaterial({
-        uniforms: { noiseMap: { value: noise }, night },
-        transparent: true,
-        depthWrite: false,
-        vertexShader: `
-            varying vec2 plane;
-            void main() {
-                plane = position.xy;
-                gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);
-            }`,
-        fragmentShader: `
-            uniform highp sampler3D noiseMap;
-            uniform float night;
-            varying vec2 plane;
-
-            float density(vec3 p) {
-                vec3 q = p * vec3(.35, 1.02, .92);
-                vec3 uv = p * .081 + .27;
-                float billow = texture(noiseMap, uv).r
-                    + .5 * texture(noiseMap, uv * 2.25).r
-                    + .26 * texture(noiseMap, uv * 5.).r
-                    + .14 * texture(noiseMap, uv * 11.).r;
-                return smoothstep(.04, .77, 1.04 - dot(q,q) + (billow - 1.) * .91);
+    function orbit(radius: number, inclination: number, size: number, tint: number, rings: boolean) {
+        const path = createParts();
+        const planet = createParts();
+        path.paint(new TorusGeometry(radius, 0.017, 6, 88), gold).rotateX(Math.PI / 2);
+        const globe = planet.paint(new SphereGeometry(size, 36, 24), tint);
+        const points = globe.getAttribute("position");
+        const colors = globe.getAttribute("color");
+        const color = new Color();
+        const cream = new Color(0xffe2af);
+        for (let i = 0; i < points.count; i++) {
+            const latitude = points.getY(i) / size;
+            const wind = Math.sin((7 * points.getZ(i)) / size + latitude * 6);
+            const band = 0.5 + 0.5 * Math.sin(17 * latitude + wind * 0.52);
+            color.setHex(tint).lerp(cream, 0.34 * band ** 4);
+            colors.setXYZ(i, color.r, color.g, color.b);
+        }
+        globe.rotateZ(-0.36).translate(radius, 0, 0);
+        if (rings) {
+            for (const r of [1.37, 1.61]) {
+                path.paint(new TorusGeometry(r * size, 0.024, 7, 48), gold)
+                    .rotateX(1.38)
+                    .rotateZ(-0.36)
+                    .translate(radius, 0, 0);
             }
+        }
+        const arm = new Group();
+        arm.add(path.assemble(brass), planet.assemble(enamel));
+        const plane = new Group();
+        plane.rotation.z = inclination;
+        plane.add(arm);
+        axis.add(plane);
+        return arm;
+    }
+    const inner = orbit(1.16, -0.235, 0.154, 0xda5427, false);
+    const outer = orbit(1.81, 0.135, 0.26, 0x176186, true);
+    const sun = new Mesh(
+        new SphereGeometry(0.38, 40, 24),
+        new MeshStandardMaterial({
+            color: 0xffb126,
+            roughness: 0.35,
+            map: grain,
+            bumpMap: grain,
+            bumpScale: 0.027,
+            emissive: 0xff901c,
+            emissiveMap: grain,
+        })
+    );
+    const light = new PointLight(0xffad48, 1, 3.2);
+    axis.add(sun, light);
 
-            void main() {
-                float fade = 1. - smoothstep(.72,1., length(plane * vec2(.306,.823)));
-                if (fade <= 0.) discard;
-                vec4 mist = vec4(0.);
-                vec3 shade = mix(vec3(.23,.18,.43), vec3(.048,.037,.17), night);
-                vec3 light = mix(vec3(1.,.95,1.), vec3(.93,.61,.94), night);
-                // 沿视线从近到远累积。向左上光源再采样一次，分出受光的薄边和背光的云团。
-                for(int i = 0; i < 12; i++) {
-                    vec3 p = vec3(plane, 1.1 - float(i) * .2);
-                    float d = density(p);
-                    if (d <= 0.) continue;
-                    float lit = .38 + p.y * .38 + .84 * (d - density(p + vec3(-.14,.16,.08)));
-                    float opacity = .58 * d;
-                    mist += (1. - mist.a) * opacity * vec4(mix(shade, light, clamp(lit, 0., 1.)), 1.);
-                    if (mist.a > .99) break;
-                }
-                mist.rgb += vec3(.28,.17,.045) * night * mist.a * exp(-dot(plane,plane) * 1.8);
-                gl_FragColor = vec4(mist.rgb / max(.001,mist.a), mist.a * fade);
-                #include <colorspace_fragment>
-            }`,
-    });
-    const mesh = new Mesh(new PlaneGeometry(6.56, 2.44), material);
-    mesh.position.set(-0.06, -0.74, -0.16);
-    mesh.rotation.y = 0.29;
-    return { mesh, night };
+    function update(time: number, night: number) {
+        inner.rotation.y = Math.PI + 0.34 + 0.22 * time;
+        outer.rotation.y = -0.18 + 0.126 * time;
+        sun.rotation.y = 0.12 * time;
+        sun.material.emissiveIntensity = 0.46 + 1.45 * night;
+        light.intensity = 0.42 + 1.55 * night;
+    }
+    return { axis, update };
 }
 
 export function createAura() {
     const group = new Group();
     const book = createBook();
-    book.scale.setScalar(0.92);
-    const sky = createSky();
-    const mist = createCloudBank();
-    const ribbon = new Mesh(
-        new PlaneGeometry(0.19, 1.1, 6, 22),
-        new MeshStandardMaterial({
-            vertexColors: true,
-            side: DoubleSide,
-            roughness: 0.43,
-            emissive: 0xff8516,
-            map: grain,
-        })
-    );
-    const cloth = ribbon.geometry.getAttribute("position");
-    const uv = ribbon.geometry.getAttribute("uv");
-    const silk = new Float32BufferAttribute(new Float32Array(cloth.count * 3), 3);
-    for (let i = 0; i < silk.count; i++) {
-        const edge = Math.abs(uv.getX(i) - 0.5);
-        const color = new Color(edge === 0.5 ? 0xffd576 : 0xf69a24);
-        silk.setXYZ(i, color.r, color.g, color.b);
-    }
-    ribbon.geometry.setAttribute("color", silk);
-    book.add(ribbon);
-    group.add(mist.mesh, book, sky);
-
-    function update(time: number, night: number) {
-        book.position.y = Math.sin(time * 1.5) * 0.064;
-        book.rotation.set(0.125, 0.23, Math.cos(time) * 0.034, "YXZ");
-        sky.position.y = Math.sin(time * 1.4 + 1) * 0.045;
-        sky.material.emissiveIntensity = 0.18 + night * 0.79;
-        mist.night.value = night;
-        ribbon.material.emissiveIntensity = 0.06 + night * 0.23;
-
-        // 书签夹在书脊上端，越靠近末梢，风对它的影响越大。
-        for (let i = 0; i < cloth.count; i++) {
-            const edge = uv.getX(i) - 0.5;
-            const length = 1 - uv.getY(i);
-            const u = length - (0.5 - Math.abs(edge)) * Math.max(0, length - 0.8) * 0.74;
-            const wave = Math.sin(u * 7 - time * 2.5);
-            const x = 0.19 * edge * Math.cos(u) + u * u * 0.89;
-            const y = 0.47 - u * 1.2 + 0.19 * edge * Math.sin(u) + u * wave * 0.098;
-            const twist = edge * Math.sin(u * Math.PI * 2) * 0.14;
-            const z = 1.04 + Math.sin(u * Math.PI) * 0.18 + u * 0.44 + twist - 0.07 * edge * edge;
-            cloth.setXYZ(i, x, y, z);
-        }
-        cloth.needsUpdate = true;
-        ribbon.geometry.computeVertexNormals();
-    }
-
-    update(0, 0);
-    return { group, update };
+    book.position.y = tabletop.y + 0.24;
+    book.rotation.set(0.175, 0.17, 0, "YXZ");
+    const ribbon = createRibbon();
+    ribbon.rotation.y = book.rotation.y;
+    const orrery = createOrrery();
+    group.add(book, ribbon, orrery.axis);
+    orrery.update(0, 0);
+    return { group, update: orrery.update };
 }

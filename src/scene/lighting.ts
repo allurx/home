@@ -18,6 +18,8 @@ import type { Scene } from "three";
 
 // 与画面右上方的日月相呼应。光线由后方穿过树冠，云海向正面补光。
 const keyDirection = new Vector3(5, 6, -3).normalize();
+// 展台从右侧掠光，突出石壁起伏、弧形纸面和金属倒角。
+const galleryDirection = new Vector3(6, 5, -1).normalize();
 
 // 天空和地平线投到玻璃、黄铜和杯釉上。四个场景共享这张线性反射图。
 export function createSkyReflection() {
@@ -59,7 +61,7 @@ export function lightModel(scene: Scene, reflection: DataTexture | null, island:
     scene.environment = reflection;
     const ambient = new HemisphereLight(0xdceaff, 0xf3d2b4);
     const key = new DirectionalLight(0xffebc5);
-    key.position.copy(keyDirection).multiplyScalar(9);
+    key.position.copy(island ? keyDirection : galleryDirection).multiplyScalar(9);
     key.castShadow = true;
     key.shadow.mapSize.setScalar(island ? 1024 : 512);
     key.shadow.normalBias = 0.012;
@@ -84,12 +86,12 @@ export function lightModel(scene: Scene, reflection: DataTexture | null, island:
 
     return (night: number) => {
         const darkness = island ? night : night * 0.66;
-        scene.environmentIntensity = 0.35 - 0.25 * darkness;
+        scene.environmentIntensity = island ? 0.35 - 0.25 * night : 0.56 - 0.26 * night;
         key.color.lerpColors(sun, moon, night);
         key.intensity = 3.55 - 1.48 * night;
         ambient.color.lerpColors(sky, dusk, darkness);
         ambient.groundColor.lerpColors(bounce, lavender, darkness);
-        ambient.intensity = 1.14 - 0.42 * darkness;
+        ambient.intensity = (island ? 1.14 : 0.63) - 0.42 * darkness;
         fill.color.lerpColors(dayFill, nightFill, darkness);
         fill.intensity = 1.51 - 0.99 * darkness;
     };

@@ -197,7 +197,7 @@ export async function createScene(
 
     await yieldToBrowser();
     const renderIsland = createModelPass(renderer, scene, camera);
-    const gallery = await createProjectGallery(renderer, reflection);
+    const gallery = await createProjectGallery(renderer, reflection, surfaces);
 
     let animationEnabled = false;
     let previousFrameTime = 0;
