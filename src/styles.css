@@ -206,7 +206,7 @@
             position: absolute;
             inset: -80% -50% -50% -72%;
             pointer-events: none;
-            background: radial-gradient(ellipse closest-side, light-dark(#f6fcffdc, #0b153678) 20%, transparent);
+            background: radial-gradient(ellipse closest-side, light-dark(#f6fcffdc, #0b153678) 40%, transparent);
         }
     }
     .flock {
@@ -314,7 +314,10 @@
             font-weight: 500;
             letter-spacing: 0.12em;
             position: relative;
-            text-shadow: 0 0 9px var(--paper);
+            text-shadow:
+                0 0 2px var(--paper),
+                0 0 8px var(--paper),
+                0 0 16px var(--paper);
 
             &::before,
             &::after {
@@ -362,8 +365,8 @@
             margin: 1.5rem auto 0;
             text-align: center;
             &::before {
-                inset: -38% -42% -20%;
-                background: radial-gradient(ellipse closest-side, light-dark(#f6fcfff0, #0b153678) 32%, transparent);
+                inset: -38% -42% -28%;
+                background: radial-gradient(ellipse closest-side, light-dark(#f6fcfff0, #0b153678) 44%, transparent);
             }
         }
         .island {
@@ -656,7 +659,7 @@
             content: "";
             position: absolute;
             inset: -62% -14% -65%;
-            background: radial-gradient(ellipse closest-side, light-dark(#f7fbffde, #161738ad) 18%, transparent);
+            background: radial-gradient(ellipse closest-side, light-dark(#f7fbffde, #161738ad) 32%, transparent);
             pointer-events: none;
             z-index: -1;
         }
