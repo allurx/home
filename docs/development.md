@@ -46,6 +46,8 @@ npm run preview
 
 天空画布固定在视口中，飞屋和作品共用随正文滚动的模型画布。修改渲染时，检查快速往返滚动、屋底跨过屏幕上缘、视口高度变化和直接跳到作品区时的画面，并确认慢加载和上下文恢复后链接位置不变。
 
+修改场景加载逻辑后，在 Firefox 中等飞屋可以旋转，再用 `location.reload()` 普通刷新。检查加载期间封面是否保留、首帧后云海和飞屋是否可见，以及旋转是否恢复。强制刷新可能跳过按钮状态恢复，漏掉这一问题。
+
 云海使用[《动态云朵》](https://steamcommunity.com/sharedfiles/filedetails/?id=2002613179)中的云纹理，原文件为 `cloud10.png`。修改云海或飞屋后，检查滚动时的前后景、昼夜切换、触控和键盘旋转、暂停及恢复。分享图 `public/og-image.jpg` 是单独保存的首页场景截图。
 
 场景使用的[木材](https://polyhaven.com/a/rough_wood)、[墙面](https://polyhaven.com/a/plaster_stone_wall_01)、[岩石](https://polyhaven.com/a/rock_face_03)和[草地](https://polyhaven.com/a/leafy_grass)贴图来自 Poly Haven，采用 [CC0](https://polyhaven.com/license)。更换时成对更新底色图与同名的 `-normal.webp` 法线图，并在[材质配置](../src/scene/surface.ts)中核对亮度和凹凸强度。

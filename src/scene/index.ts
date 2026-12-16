@@ -181,9 +181,9 @@ export async function createScene(
             clouds.drawForeground(renderer, box);
         }
         gallery.draw(time, night, elapsedSeconds, animationEnabled, height);
-        if (houseButton.disabled) {
-            houseButton.disabled = false;
+        if (document.documentElement.dataset["scene"] !== "ready") {
             document.documentElement.dataset["scene"] = "ready";
+            houseButton.disabled = false;
         }
         if (animationEnabled) requestFrame();
     }

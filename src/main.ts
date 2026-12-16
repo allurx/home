@@ -105,6 +105,9 @@ const sky = document.querySelector<HTMLCanvasElement>(".world");
 const models = document.querySelector<HTMLCanvasElement>(".models");
 const houseButton = document.querySelector<HTMLButtonElement>(".flying-house");
 if (sky && models && houseButton) {
+    // Firefox 普通刷新时可能恢复上次的按钮状态，本页首帧绘制前还不能旋转。
+    houseButton.disabled = true;
+
     // 两层最终都只合成平面，模型的深度和多重采样由离屏渲染目标提供。
     const getContext = (canvas: HTMLCanvasElement) => canvas.getContext("webgl2", { alpha: true, depth: false });
     const skyContext = getContext(sky);
