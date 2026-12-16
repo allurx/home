@@ -26,6 +26,7 @@ export async function createProjectGallery(
     camera.position.set(5, 5.6, 13);
     camera.lookAt(0, 0, 0);
     const base = createBase(surfaces.beams);
+    const hover = matchMedia("(hover: hover)");
 
     const entries = await Promise.all(
         Object.entries(models).map(async ([id, createModel]) => {
@@ -55,7 +56,7 @@ export async function createProjectGallery(
             slot.toggleAttribute("data-rendered", visible);
             if (!visible) continue;
 
-            const active = animate && link.matches(":hover, :focus-visible");
+            const active = animate && (link.matches(":focus-visible") || (hover.matches && link.matches(":hover")));
             item.emphasis = animate ? MathUtils.damp(item.emphasis, Number(active), 8, elapsedSeconds) : 0;
             model.update(time, night);
             model.group.rotation.y = 0.19 * item.emphasis;
