@@ -79,20 +79,28 @@ function createRotationControls(islandButton: HTMLButtonElement, requestFrame: (
     let angle = 0;
     let targetAngle = 0;
     let dragged = false;
-    let drag: { id: number; x: number; start: number } | undefined;
+    let drag: { id: number; x: number; y: number; start: number } | undefined;
 
     islandButton.addEventListener("pointerdown", (event) => {
         if (!event.isPrimary || event.button !== 0) return;
         islandButton.setPointerCapture(event.pointerId);
         dragged = false;
-        drag = { id: event.pointerId, x: event.clientX, start: angle };
+        drag = { id: event.pointerId, x: event.clientX, y: event.clientY, start: angle };
     });
     islandButton.addEventListener("pointermove", (event) => {
         if (event.pointerId !== drag?.id) return;
         const distance = event.clientX - drag.x;
-        if (!dragged && Math.abs(distance) < 5) return;
-        if (!dragged) drag.start = angle;
-        dragged = true;
+        if (!dragged) {
+            // 浏览器接管纵向滚动前仍可能派发几次带横向偏移的移动事件。
+            const vertical = Math.abs(event.clientY - drag.y);
+            if (event.pointerType !== "mouse" && vertical >= 5 && vertical >= Math.abs(distance)) {
+                drag = undefined;
+                return;
+            }
+            if (Math.abs(distance) < 5) return;
+            drag.start = angle;
+            dragged = true;
+        }
         targetAngle = drag.start + (distance / islandButton.clientWidth) * 2 * Math.PI;
         requestFrame();
     });
