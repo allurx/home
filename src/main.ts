@@ -85,15 +85,19 @@ if (launchButton) {
 }
 
 // 先启用导航和主题。无法创建 WebGL 2 上下文时，保留 CSS 天空和矢量场景。
-const canvas = document.querySelector<HTMLCanvasElement>(".world");
+const sky = document.querySelector<HTMLCanvasElement>(".world");
+const models = document.querySelector<HTMLCanvasElement>(".models");
 const islandButton = document.querySelector<HTMLButtonElement>(".island");
-if (canvas && islandButton) {
-    const context = canvas.getContext("webgl2", { alpha: true, antialias: true });
-    if (context) {
+if (sky && models && islandButton) {
+    // 两层最终都只合成平面，模型的深度和多重采样由离屏渲染目标提供。
+    const getContext = (canvas: HTMLCanvasElement) => canvas.getContext("webgl2", { alpha: true, depth: false });
+    const skyContext = getContext(sky);
+    const modelContext = skyContext && getContext(models);
+    if (skyContext && modelContext) {
         root.setAttribute("data-scene", "");
         void import("./scene")
             .then(async ({ createScene }) => {
-                scene = await createScene(canvas, context, islandButton);
+                scene = await createScene(skyContext, modelContext, islandButton);
                 syncScene();
             })
             .catch((error: unknown) => {

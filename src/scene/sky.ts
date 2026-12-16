@@ -5,7 +5,7 @@
 
 import { Mesh, PlaneGeometry, ShaderMaterial, Vector2 } from "three";
 
-// 背景、云层与小岛在同一个视口中绘制。日月保持圆形，星点随窗口扩展，不拉伸。
+// 天空固定在视口中。日月保持圆形，星点随窗口扩展，不拉伸。
 export function createSky() {
     const uniforms = {
         resolution: { value: new Vector2() },

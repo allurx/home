@@ -115,7 +115,8 @@ export function createModelPass(renderer: WebGLRenderer, scene: Scene, camera: O
         renderer.clear();
         renderer.render(scene, camera);
         renderer.setRenderTarget(null);
-        renderer.setViewport(box.left, renderer.domElement.clientHeight - box.bottom, box.width, box.height);
+        const layer = renderer.domElement.getBoundingClientRect();
+        renderer.setViewport(box.left - layer.left, layer.bottom - box.bottom, box.width, box.height);
         renderer.render(composite, camera);
     };
 }

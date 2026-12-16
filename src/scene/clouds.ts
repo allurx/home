@@ -11,6 +11,7 @@ import {
     ShaderMaterial,
     TextureLoader,
     Vector2,
+    Vector4,
 } from "three";
 import type { WebGLRenderer } from "three";
 import { createSky } from "./sky";
@@ -56,7 +57,7 @@ const fragmentShader = `
     uniform sampler2D cloud;
     uniform float night;
     uniform bool front;
-    uniform vec2 mist;
+    uniform vec4 mist;
     varying vec2 cloudUV;
     varying float depth;
     varying vec2 screen;
@@ -72,7 +73,11 @@ const fragmentShader = `
         moonlight = mix(moonlight,vec3(0.63,0.47,0.78),fog);
         float alpha = texel.a * pow(gl_FragCoord.z,20.0);
         if(front) {
-            alpha *= (1.0-smoothstep(50.0,FOREGROUND_DISTANCE,depth)) * (1.0-smoothstep(mist.x,mist.y,screen.y));
+            // 近云只在岛脚柔和交叠。岛底越过屏顶时，前景自然完全移出画面。
+            vec2 p = (screen - mist.xy) / mist.zw;
+            alpha *= (1.0-smoothstep(50.0,FOREGROUND_DISTANCE,depth))
+                * (1.0-smoothstep(0.28,0.5,abs(p.x)))
+                * smoothstep(0.0,0.06,p.y) * (1.0-smoothstep(0.06,0.26,p.y));
         }
         gl_FragColor = vec4(mix(daylight,moonlight,night),alpha);
     }
@@ -98,7 +103,7 @@ export function createClouds(renderer: WebGLRenderer, requestFrame: () => void) 
         cameraOffset: { value: new Vector2() },
         night: { value: 0 },
         front: { value: false },
-        mist: { value: new Vector2() },
+        mist: { value: new Vector4() },
     };
     const layer = new Mesh(
         geometry,
@@ -126,12 +131,11 @@ export function createClouds(renderer: WebGLRenderer, requestFrame: () => void) 
         camera.updateProjectionMatrix();
     }
 
-    function render(front: boolean) {
+    function render(target: WebGLRenderer, front: boolean) {
         geometry.instanceCount = front ? foregroundDistance : viewDistance;
         uniforms.layerCount.value = geometry.instanceCount;
         uniforms.front.value = front;
-        renderer.setViewport(0, 0, size.x, size.y);
-        renderer.render(layer, camera);
+        target.render(layer, camera);
     }
 
     function drawBackground(time: number, night: number, gaze: Vector2) {
@@ -142,12 +146,22 @@ export function createClouds(renderer: WebGLRenderer, requestFrame: () => void) 
         renderer.setViewport(0, 0, size.x, size.y);
         atmosphere.update(time, night);
         renderer.render(atmosphere.sky, camera);
-        render(false);
+        render(renderer, false);
     }
 
-    function drawForeground(bottom: number, height: number) {
-        uniforms.mist.value.set(bottom + height * 0.025, bottom + height * 0.26);
-        render(true);
+    function drawForeground(models: WebGLRenderer, island: DOMRect) {
+        const bounds = models.domElement.getBoundingClientRect();
+        uniforms.mist.value.set(
+            (island.left + island.width / 2) / size.x,
+            1 - island.bottom / size.y,
+            island.width / size.x,
+            island.height / size.y
+        );
+        models.setViewport(-bounds.left, bounds.bottom - size.y, size.x, size.y);
+        models.setScissor(island.left - bounds.left, bounds.bottom - island.bottom, island.width, island.height);
+        models.setScissorTest(true);
+        render(models, true);
+        models.setScissorTest(false);
     }
     return { resize, drawBackground, drawForeground };
 }

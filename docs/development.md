@@ -42,6 +42,8 @@ npm run preview
 
 新增作品时，在 `index.html` 中维护名称、说明和真实链接。立体封面由作品链接中的 `data-model` 对应到[作品模型](../src/scene/projects/index.ts)，与风车岛共用一张画布。关闭 JavaScript 或无法使用 WebGL 2 时，页面仍保留作品说明和链接。
 
+天空画布固定在视口中，风车岛和作品共用随正文滚动的模型画布。修改渲染时，检查快速往返滚动、岛底跨过屏幕上缘、视口高度变化和直接跳到作品区时的画面，并确认慢加载和上下文恢复后链接位置不变。
+
 云海使用[《动态云朵》](https://steamcommunity.com/sharedfiles/filedetails/?id=2002613179)中的云纹理，原文件为 `cloud10.png`。修改云海或风车岛后，检查滚动时的前后景、昼夜切换、触控和键盘旋转、暂停及恢复。分享图 `public/og-image.jpg` 是单独保存的首页场景截图。
 
 风车岛的[木材](https://polyhaven.com/a/rough_wood)、[墙面](https://polyhaven.com/a/plaster_stone_wall_01)、[岩石](https://polyhaven.com/a/rock_face_03)和[草地](https://polyhaven.com/a/leafy_grass)贴图来自 Poly Haven，采用 [CC0](https://polyhaven.com/license)。更换时成对更新底色图与同名的 `-normal.webp` 法线图，并在[材质配置](../src/scene/surface.ts)中核对亮度和凹凸强度。

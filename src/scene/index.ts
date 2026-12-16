@@ -132,13 +132,33 @@ function createRotationControls(islandButton: HTMLButtonElement, requestFrame: (
     };
 }
 
+// 画布改尺寸会清空缓冲区。只在即将绘制完整一帧时调整，避免先显示一帧空白。
+function createLayer(context: WebGL2RenderingContext) {
+    const renderer = new WebGLRenderer({ canvas: context.canvas, context });
+    renderer.autoClear = false;
+    const canvas = renderer.domElement;
+    const size = new Vector2();
+
+    function resize() {
+        const { clientWidth: width, clientHeight: height } = canvas;
+        // 纵向作品列表比视口高，限制单层像素总量，同时保留窄屏的精细度。
+        const ratio = Math.min(devicePixelRatio, 2, 2048 / Math.sqrt(width * height), 4096 / Math.max(width, height));
+        if (size.x === width && size.y === height && renderer.getPixelRatio() === ratio) return false;
+        size.set(width, height);
+        renderer.setDrawingBufferSize(width, height, ratio);
+        return true;
+    }
+    return { canvas, renderer, resize };
+}
+
 export async function createScene(
-    canvas: HTMLCanvasElement,
-    context: WebGL2RenderingContext,
+    skyContext: WebGL2RenderingContext,
+    modelContext: WebGL2RenderingContext,
     islandButton: HTMLButtonElement
 ) {
-    const renderer = new WebGLRenderer({ canvas, context, alpha: true, antialias: true });
-    renderer.autoClear = false;
+    const sky = createLayer(skyContext);
+    const models = createLayer(modelContext);
+    const { renderer } = models;
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = PCFShadowMap;
 
@@ -151,7 +171,7 @@ export async function createScene(
     camera.position.set(5, 5.6, 13);
     camera.lookAt(0, 0.4, 0);
 
-    const clouds = createClouds(renderer, requestFrame);
+    const clouds = createClouds(sky.renderer, requestFrame);
     const surfaces = createIslandSurfaces(requestFrame);
     // 先让浏览器发出图片请求，网络传输和接下来的几何构建可以并行。
     await yieldToBrowser();
@@ -188,11 +208,17 @@ export async function createScene(
 
     // 只有自动动画和直接操作需要新帧，离屏后不累计时间差。
     function requestFrame() {
-        if (visible && !frame && !context.isContextLost()) frame = requestAnimationFrame(draw);
+        if (!visible || frame || skyContext.isContextLost() || modelContext.isContextLost()) return;
+        frame = requestAnimationFrame(draw);
     }
 
     function draw(now: number) {
         frame = 0;
+        const height = sky.canvas.clientHeight;
+        if (!height || !models.canvas.clientHeight) return;
+        if (sky.resize()) clouds.resize(sky.canvas.clientWidth, height);
+        models.resize();
+
         const elapsedSeconds = Math.min((now - previousFrameTime) / 1000, 0.05);
         previousFrameTime = now;
         if (animationEnabled) time += elapsedSeconds;
@@ -201,10 +227,17 @@ export async function createScene(
         if (animationEnabled) gaze.lerp(pointer, 1 - Math.exp(-elapsedSeconds * 0.603));
         clouds.drawBackground(time, night, gaze);
 
-        // 固定的画布承载整片云海，模型只绘制在页面中可交互的区域。
+        // 让浏览器随文档滚动模型层，文字和模型不必等下一帧才能重新对齐。
+        renderer.clear();
         const box = islandButton.getBoundingClientRect();
-        const height = canvas.clientHeight;
-        if (box.bottom > 0 && box.top < height) {
+        if (box.width && box.height && box.bottom > 0 && box.top < height) {
+            const halfHeight = Math.max(4.04, (3.96 * box.height) / box.width);
+            camera.top = halfHeight;
+            camera.bottom = -halfHeight;
+            camera.right = (halfHeight * box.width) / box.height;
+            camera.left = -camera.right;
+            camera.updateProjectionMatrix();
+
             island.position.y = Math.sin(time * 1.1) * 0.065;
             island.rotation.y = updateRotation(elapsedSeconds, animationEnabled);
             lightIsland(night);
@@ -216,30 +249,14 @@ export async function createScene(
             terrain.update(time, night);
 
             renderIsland(box);
-            clouds.drawForeground((height - box.bottom) / height, box.height / height);
+            clouds.drawForeground(renderer, box);
         }
-        gallery.draw(time, night, elapsedSeconds, animationEnabled);
+        gallery.draw(time, night, elapsedSeconds, animationEnabled, height);
         if (islandButton.disabled) islandButton.disabled = false;
         if (animationEnabled) requestFrame();
     }
 
-    const resizeObserver = new ResizeObserver(() => {
-        const { clientWidth: width, clientHeight: height } = islandButton;
-        if (!width || !height) return;
-        const viewportWidth = canvas.clientWidth;
-        const viewportHeight = canvas.clientHeight;
-        const pixelRatio = Math.min(devicePixelRatio, 2, 2048 / Math.max(viewportWidth, viewportHeight));
-        renderer.setDrawingBufferSize(viewportWidth, viewportHeight, pixelRatio);
-        clouds.resize(viewportWidth, viewportHeight);
-        const halfHeight = Math.max(4.04, (3.96 * height) / width);
-        camera.top = halfHeight;
-        camera.bottom = -halfHeight;
-        camera.right = (halfHeight * width) / height;
-        camera.left = -camera.right;
-        camera.updateProjectionMatrix();
-        requestFrame();
-    });
-    resizeObserver.observe(canvas);
+    const resizeObserver = new ResizeObserver(requestFrame);
     resizeObserver.observe(islandButton);
     window.addEventListener("scroll", requestFrame);
 
@@ -247,13 +264,16 @@ export async function createScene(
         visible = entries.at(-1)?.isIntersecting ?? false;
         requestFrame();
     });
-    visibilityObserver.observe(canvas);
-    canvas.addEventListener("webglcontextlost", () => {
-        islandButton.disabled = true;
-        cancelAnimationFrame(frame);
-        frame = 0;
-    });
-    canvas.addEventListener("webglcontextrestored", requestFrame);
+    visibilityObserver.observe(sky.canvas);
+    for (const { canvas } of [sky, models]) {
+        resizeObserver.observe(canvas);
+        canvas.addEventListener("webglcontextlost", () => {
+            islandButton.disabled = true;
+            cancelAnimationFrame(frame);
+            frame = 0;
+        });
+        canvas.addEventListener("webglcontextrestored", requestFrame);
+    }
 
     document.addEventListener("pointermove", (event) => {
         if (!animationEnabled || event.pointerType !== "mouse") return;

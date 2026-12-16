@@ -88,6 +88,7 @@
     }
     /* 收住两侧的装饰光晕，垂直方向仍能自然跨过介绍与作品的交界。 */
     main {
+        position: relative;
         overflow-x: clip;
     }
     h1,
@@ -135,7 +136,6 @@
         }
     }
 
-    /* 画布覆盖整个视口，导航、标题、作品和链接仍然由普通文档流承载。 */
     .hero {
         position: relative;
         padding-top: 3.8rem;
@@ -145,15 +145,23 @@
             justify-content: space-between;
         }
     }
+    /* 天空固定在视口内，模型画布随正文一起滚动。 */
     .world,
-    .horizon {
+    .horizon,
+    .models {
         display: block;
-        position: fixed;
         inset: 0;
         height: 100%;
         width: 100%;
         pointer-events: none;
         z-index: -1;
+    }
+    .world,
+    .horizon {
+        position: fixed;
+    }
+    .models {
+        position: absolute;
     }
     body:has(.island:enabled) .horizon::after {
         display: none;
@@ -771,6 +779,7 @@
             padding-block: 2rem;
         }
         .world,
+        .models,
         .island,
         .horizon,
         .motion-toggle,

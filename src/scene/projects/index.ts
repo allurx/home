@@ -38,8 +38,7 @@ export async function createProjectGallery(renderer: WebGLRenderer, reflection: 
     );
     const scenes = entries.filter((item) => item !== undefined);
 
-    function draw(time: number, night: number, elapsedSeconds: number, animate: boolean) {
-        const viewportHeight = renderer.domElement.clientHeight;
+    function draw(time: number, night: number, elapsedSeconds: number, animate: boolean, viewportHeight: number) {
         for (const item of scenes) {
             const { slot, link, model, updateLighting } = item;
             const box = slot.getBoundingClientRect();
