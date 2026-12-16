@@ -160,6 +160,8 @@ export async function createScene(
         if (animationEnabled) gaze.lerp(pointer, 1 - Math.exp(-elapsedSeconds * 0.603));
         clouds.drawBackground(time, night, gaze);
 
+        // 首次加载或上下文恢复时，手动清屏早于 Three.js 同步透明背景。黑底会在暂停时一直遮住天空。
+        renderer.setClearAlpha(0);
         renderer.clear();
 
         // 让浏览器随文档滚动模型层，文字和模型不必等下一帧才能重新对齐。

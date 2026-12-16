@@ -26,9 +26,12 @@ const vertexShader = `
     uniform float travel;
     uniform vec2 cameraOffset;
     uniform float layerCount;
+    uniform bool front;
+    uniform vec4 house;
     varying vec2 cloudUV;
     varying float depth;
     varying vec2 screen;
+    varying vec2 fromBase;
 
     uint seed;
     float randomUnit() {
@@ -50,6 +53,12 @@ const vertexShader = `
         vec2 p = vec2(x,y) + width * corner - cameraOffset;
         gl_Position = projectionMatrix * vec4(p, -depth, 1.0);
         screen = gl_Position.xy / gl_Position.w * 0.5 + 0.5;
+
+        // 保留整片天空的光照坐标，只把前景云投影到飞屋所在的视口。
+        if (front) {
+            fromBase = (screen - house.xy) / house.zw;
+            gl_Position.xy = (2.0 * fromBase - vec2(0.0, 1.0)) * gl_Position.w;
+        }
     }
 `;
 
@@ -57,10 +66,10 @@ const fragmentShader = `
     uniform sampler2D cloud;
     uniform float night;
     uniform bool front;
-    uniform vec4 mist;
     varying vec2 cloudUV;
     varying float depth;
     varying vec2 screen;
+    varying vec2 fromBase;
     void main() {
         vec4 texel = texture2D(cloud,cloudUV);
         float fog = smoothstep(-100.0, VIEW_DISTANCE, depth);
@@ -80,10 +89,9 @@ const fragmentShader = `
         float alpha = texel.a * pow(gl_FragCoord.z,20.0) * altitude * altitude;
         if(front) {
             // 近云只掠过房屋底部，屋底越过屏顶时前景完全移出画面。
-            vec2 p = (screen - mist.xy) / mist.zw;
             alpha *= (1.0-smoothstep(50.0,FOREGROUND_DISTANCE,depth))
-                * (1.0-smoothstep(0.28,0.5,abs(p.x)))
-                * smoothstep(0.0,0.035,p.y) * 0.6 * (1.0-smoothstep(0.035,0.13,p.y));
+                * (1.0-smoothstep(0.28,0.5,abs(fromBase.x)))
+                * smoothstep(0.0,0.035,fromBase.y) * 0.6 * (1.0-smoothstep(0.035,0.13,fromBase.y));
         }
         gl_FragColor = vec4(mix(daylight,moonlight,night),alpha);
     }
@@ -111,7 +119,7 @@ export function createClouds(renderer: WebGLRenderer, requestFrame: () => void) 
         cameraOffset: { value: new Vector2() },
         night: { value: 0 },
         front: { value: false },
-        mist: { value: new Vector4() },
+        house: { value: new Vector4() },
     };
     const layer = new Mesh(
         geometry,
@@ -133,6 +141,10 @@ export function createClouds(renderer: WebGLRenderer, requestFrame: () => void) 
     layer.frustumCulled = false;
 
     function resize(width: number, height: number) {
+        // Three.js 对缓冲区尺寸向下取整，对视口四舍五入。按实际像素设置视口，避免多出一行或一列。
+        const ratio = renderer.getPixelRatio();
+        renderer.setViewport(0, 0, renderer.domElement.width / ratio, renderer.domElement.height / ratio);
+
         size.set(width, height);
         atmosphere.resize(width, height);
         camera.aspect = width / height;
@@ -151,25 +163,20 @@ export function createClouds(renderer: WebGLRenderer, requestFrame: () => void) 
         uniforms.cameraOffset.value.set(gaze.x * Math.min(260, size.x * 0.22), -gaze.y * Math.min(38, size.y * 0.06));
         uniforms.night.value = night;
         renderer.clear();
-        renderer.setViewport(0, 0, size.x, size.y);
         atmosphere.update(time, night);
         renderer.render(atmosphere.sky, camera);
         render(renderer, false);
     }
 
     function drawForeground(models: WebGLRenderer, house: DOMRect) {
-        const bounds = models.domElement.getBoundingClientRect();
-        uniforms.mist.value.set(
+        // 紧接飞屋合成，沿用它的视口。模型画布随正文滚动，高度可能小于天空。
+        uniforms.house.value.set(
             (house.left + house.width / 2) / size.x,
             1 - house.bottom / size.y,
             house.width / size.x,
             house.height / size.y
         );
-        models.setViewport(-bounds.left, bounds.bottom - size.y, size.x, size.y);
-        models.setScissor(house.left - bounds.left, bounds.bottom - house.bottom, house.width, house.height);
-        models.setScissorTest(true);
         render(models, true);
-        models.setScissorTest(false);
     }
     return { resize, drawBackground, drawForeground };
 }
