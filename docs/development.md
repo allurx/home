@@ -29,12 +29,12 @@ npm run preview
 | [404.html](../404.html)                           | 未知路径的错误页和返回首页入口       |
 | [src/styles.css](../src/styles.css)               | 页面布局、视觉样式与主题适配         |
 | [src/main.ts](../src/main.ts)                     | 主题偏好、动画开关和场景加载         |
-| [src/scene/](../src/scene/)                       | 天空、云海、风车岛、光照和旋转交互   |
+| [src/scene/](../src/scene/)                       | 天空、云海、飞屋、光照和旋转交互     |
 | [src/scene/projects/](../src/scene/projects/)     | 作品区的立体模型和动画               |
 | [public/theme.js](../public/theme.js)             | 首次绘制前恢复已保存的主题偏好       |
 | [public/icons/](../public/icons/)                 | 界面 SVG 图标集合与 favicon          |
 | [public/illustrations/](../public/illustrations/) | 云纹理、背景插画和作品静态封面       |
-| [public/materials/](../public/materials/)         | 风车岛与作品模型的底色和法线贴图     |
+| [public/materials/](../public/materials/)         | 飞屋与作品模型的底色和法线贴图       |
 | [public/fonts/](../public/fonts/)                 | 本地字体和许可                       |
 | [public/](../public/)                             | 分享图片、搜索引擎文件和响应头配置   |
 | [vite.config.ts](../vite.config.ts)               | Vite 构建配置                        |
@@ -42,8 +42,10 @@ npm run preview
 
 新增作品时，在 `index.html` 中维护名称、说明和真实链接。作品链接中的 `img` 提供与模型构图一致的透明静态封面，`data-model` 对应到[作品模型](../src/scene/projects/index.ts)。场景加载期间、关闭 JavaScript 或 WebGL 不可用时，页面显示静态封面。
 
-天空画布固定在视口中，风车岛和作品共用随正文滚动的模型画布。修改渲染时，检查快速往返滚动、岛底跨过屏幕上缘、视口高度变化和直接跳到作品区时的画面，并确认慢加载和上下文恢复后链接位置不变。
+修改飞屋或作品模型后，同步更新 `public/illustrations/` 下对应的透明静态封面。飞屋的日间和夜间封面分别是 `house.webp` 和 `house-night.webp`。
 
-云海使用[《动态云朵》](https://steamcommunity.com/sharedfiles/filedetails/?id=2002613179)中的云纹理，原文件为 `cloud10.png`。修改云海或风车岛后，检查滚动时的前后景、昼夜切换、触控和键盘旋转、暂停及恢复。分享图 `public/og-image.jpg` 是单独保存的首页场景截图。
+天空画布固定在视口中，飞屋和作品共用随正文滚动的模型画布。修改渲染时，检查快速往返滚动、屋底跨过屏幕上缘、视口高度变化和直接跳到作品区时的画面，并确认慢加载和上下文恢复后链接位置不变。
 
-风车岛与作品模型共用的[木材](https://polyhaven.com/a/rough_wood)、[墙面](https://polyhaven.com/a/plaster_stone_wall_01)、[岩石](https://polyhaven.com/a/rock_face_03)和[草地](https://polyhaven.com/a/leafy_grass)贴图来自 Poly Haven，采用 [CC0](https://polyhaven.com/license)。更换时成对更新底色图与同名的 `-normal.webp` 法线图，并在[材质配置](../src/scene/surface.ts)中核对亮度和凹凸强度。
+云海使用[《动态云朵》](https://steamcommunity.com/sharedfiles/filedetails/?id=2002613179)中的云纹理，原文件为 `cloud10.png`。修改云海或飞屋后，检查滚动时的前后景、昼夜切换、触控和键盘旋转、暂停及恢复。分享图 `public/og-image.jpg` 是单独保存的首页场景截图。
+
+场景使用的[木材](https://polyhaven.com/a/rough_wood)、[墙面](https://polyhaven.com/a/plaster_stone_wall_01)、[岩石](https://polyhaven.com/a/rock_face_03)和[草地](https://polyhaven.com/a/leafy_grass)贴图来自 Poly Haven，采用 [CC0](https://polyhaven.com/license)。更换时成对更新底色图与同名的 `-normal.webp` 法线图，并在[材质配置](../src/scene/surface.ts)中核对亮度和凹凸强度。

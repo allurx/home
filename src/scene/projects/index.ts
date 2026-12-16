@@ -8,9 +8,8 @@ import type { DataTexture, WebGLRenderer } from "three";
 import { lightModel } from "../lighting";
 import { createModelPass } from "../model-pass";
 import { yieldToBrowser } from "../scheduling";
-import type { IslandSurfaces } from "../surface";
+import type { SceneSurfaces } from "../surface";
 import { createAura } from "./aura";
-import { createBase } from "./base";
 import { createBlog } from "./blog";
 import { createPlayground } from "./playground";
 
@@ -20,12 +19,13 @@ const models = { playground: createPlayground, aura: createAura, blog: createBlo
 export async function createProjectGallery(
     renderer: WebGLRenderer,
     reflection: DataTexture | null,
-    surfaces: IslandSurfaces
+    surfaces: SceneSurfaces
 ) {
     const camera = new OrthographicCamera(-3.5, 3.5, 2.2, -2.2, 0.1, 35);
     camera.position.set(5, 5.6, 13);
     camera.lookAt(0, 0, 0);
-    const base = createBase(surfaces.beams);
+    // 三件作品逐一合成到画布，可以依次使用同一份颜色和深度缓冲。
+    const prepare = createModelPass(renderer, camera);
     const hover = matchMedia("(hover: hover)");
 
     const entries = await Promise.all(
@@ -39,10 +39,9 @@ export async function createProjectGallery(
 
             const scene = new Scene();
             const model = createModel(surfaces);
-            model.group.add(base.clone());
             const updateLighting = lightModel(scene, reflection, false);
             scene.add(model.group);
-            return { slot, link, model, updateLighting, emphasis: 0, render: createModelPass(renderer, scene, camera) };
+            return { slot, link, model, updateLighting, emphasis: 0, render: prepare(scene) };
         })
     );
     const scenes = entries.filter((item) => item !== undefined);

@@ -68,7 +68,13 @@ export function createSky() {
                 vec3 starrySky = vec3(0.016,0.033,0.112);
                 if(night<1.0) {
                     // 亮白日心与暖色散射分开衰减，外圈随薄雾明暗变化。
-                    float mist = noise(pixel / 150.0 + vec2(time * 0.03, 0.0));
+                    vec2 drift = vec2(time * 0.024, 0.);
+                    float mist = noise(pixel / 150.0 + drift);
+                    // 高空的薄云被风拉成絮状，向日的一侧带一点暖色。
+                    vec2 veil = vec2(screen.x * 3., screen.y * 11. + 2.5 * screen.x) + drift;
+                    float wisps = noise(veil + mist * 0.63) + 0.38 * noise(3.3 * veil);
+                    float haze = smoothstep(0.67,1.32,wisps) * smoothstep(0.27,0.81,screen.y);
+                    day = mix(day, vec3(0.92,0.96,1.), 0.14 * haze);
                     float glow = exp(-d*0.51) * (0.66 + 0.21*mist);
                     float corona = 1.0 / (1.0 + 2.35*d*d);
                     day += vec3(1.0,0.68,0.31) * glow + vec3(0.68,0.56,0.39) * corona;
@@ -84,8 +90,12 @@ export function createSky() {
                     starrySky += starlight(pixel,24.0,0.75) + starlight(pixel+21.0,66.0,1.6);
                     starrySky += starlight(pixel+39.0,10.0,0.5)*band*0.9;
                     starrySky += vec3(0.84,0.69,1.0)*(0.42*exp(-0.85*d)+0.12*exp(-0.2*d));
-                    float lunar = noise(delta*0.08) + 0.4*noise(delta*0.28);
-                    starrySky = mix(starrySky, vec3(1.0,0.95,0.77) - 0.085*lunar, disk);
+                    if (disk > 0.) {
+                        float lunar = noise(delta*0.08) + 0.4*noise(delta*0.28);
+                        float edge = 1. - sqrt(max(0.,1. - d*d));
+                        vec3 moon = vec3(1.,0.963,0.812) - 0.101*lunar - vec3(0.1,0.11,0.076)*edge;
+                        starrySky = mix(starrySky, moon, disk);
+                    }
                 }
                 gl_FragColor = vec4(mix(day,starrySky,night),1.0);
             }`,
@@ -98,7 +108,7 @@ export function createSky() {
         // 窄屏介绍居中时，把日月放在纸飞机的另一侧。
         const stacked = matchMedia("(width < 44rem)").matches;
         const fromTop = stacked ? 57 : Math.max(106, Math.min(width * 0.105, 175));
-        uniforms.lightPosition.value.set(stacked ? 0.13 : 0.86, 1 - Math.min(0.3, fromTop / height));
+        uniforms.lightPosition.value.set(stacked ? 0.13 : 0.916, 1 - Math.min(0.3, fromTop / height));
     }
     function update(time: number, night: number) {
         uniforms.time.value = time;

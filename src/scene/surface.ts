@@ -69,7 +69,7 @@ export function createPrint(width: number, height: number) {
 }
 
 // 扫描材质的底色已包含采集对象的颜色。在线性空间校准亮度，保留每片瓦和每块石头的色差。
-export function createIslandSurfaces(requestFrame: () => void) {
+export function createSceneSurfaces(requestFrame: () => void) {
     const loader = new TextureLoader();
     function scanned(name: string, gain: Color, roughness: number, relief: number) {
         const solid = new MeshStandardMaterial({ roughness, normalScale: new Vector2(relief, relief) });
@@ -111,4 +111,4 @@ export function createIslandSurfaces(requestFrame: () => void) {
     };
 }
 
-export type IslandSurfaces = ReturnType<typeof createIslandSurfaces>;
+export type SceneSurfaces = ReturnType<typeof createSceneSurfaces>;

@@ -100,11 +100,11 @@ if (launchButton) {
     launchButton.addEventListener("animationcancel", finishFlight);
 }
 
-// 先启用导航和主题。无法创建 WebGL 2 上下文时，保留 CSS 天空和矢量场景。
+// 先启用导航和主题。无法创建 WebGL 2 上下文时，保留 CSS 天空和静态封面。
 const sky = document.querySelector<HTMLCanvasElement>(".world");
 const models = document.querySelector<HTMLCanvasElement>(".models");
-const islandButton = document.querySelector<HTMLButtonElement>(".island");
-if (sky && models && islandButton) {
+const houseButton = document.querySelector<HTMLButtonElement>(".flying-house");
+if (sky && models && houseButton) {
     // 两层最终都只合成平面，模型的深度和多重采样由离屏渲染目标提供。
     const getContext = (canvas: HTMLCanvasElement) => canvas.getContext("webgl2", { alpha: true, depth: false });
     const skyContext = getContext(sky);
@@ -116,12 +116,12 @@ if (sky && models && islandButton) {
         }, 600);
         void import("./scene")
             .then(async ({ createScene }) => {
-                scene = await createScene(skyContext, modelContext, islandButton);
+                scene = await createScene(skyContext, modelContext, houseButton);
                 syncScene();
             })
             .catch((error: unknown) => {
                 root.removeAttribute("data-scene");
-                console.error("云岛场景未能加载", error);
+                console.error("云海场景未能加载", error);
             })
             .finally(() => {
                 clearTimeout(loading);

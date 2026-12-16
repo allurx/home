@@ -2,7 +2,7 @@
 
 Allurx 的个人主页与作品入口：[allurx.io](https://allurx.io)。
 
-页面使用 HTML、CSS 和 TypeScript，由 [Vite](https://vite.dev/guide/) 构建为静态文件，通过 [Cloudflare Workers Static Assets](https://developers.cloudflare.com/workers/static-assets/) 托管。支持 WebGL 2 时可以转动风车岛。关闭 JavaScript 后仍可阅读介绍和访问作品。
+页面使用 HTML、CSS 和 TypeScript，由 [Vite](https://vite.dev/guide/) 构建为静态文件，通过 [Cloudflare Workers Static Assets](https://developers.cloudflare.com/workers/static-assets/) 托管。支持 WebGL 2 时可以转动气球飞屋。关闭 JavaScript 后仍可阅读介绍和访问作品。
 
 ## 本地预览
 

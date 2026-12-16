@@ -19,8 +19,7 @@ import {
     Vector2,
 } from "three";
 import { createParts, lathe, roundedBox } from "../parts";
-import { createPrint, grain } from "../surface";
-import { tabletop } from "./base";
+import { createPrint, grain, type SceneSurfaces } from "../surface";
 
 type Parts = ReturnType<typeof createParts>;
 
@@ -108,6 +107,7 @@ function createEditor() {
     }
     context.fillStyle = "#4698cc";
     context.fillRect(0, 469, 768, 11);
+    texture.anisotropy = 4;
     return texture;
 }
 
@@ -387,10 +387,21 @@ function addMug({ drum, paint }: Parts) {
     paint(new TorusGeometry(0.178, 0.047, 10, 28), cherry)
         .rotateY(0.35)
         .translate(cupX + 0.386, 0.411, cupZ - 0.141);
-    drum(0x2c1208, 0.328, 0.027, 0.328, 40).translate(cupX, 0.6, cupZ);
-    paint(new TorusGeometry(0.309, 0.019, 6, 44), 0xbc7239)
-        .rotateX(Math.PI / 2)
-        .translate(cupX, 0.608, cupZ);
+
+    // 杯壁内侧的咖啡油脂聚成薄环，边缘厚薄略有变化。
+    const coffee = drum(0x271209, 0.328, 0.027, 0.328, 56);
+    const foam = paint(new TorusGeometry(0.306, 0.021, 6, 56), 0xbc7239);
+    const crema = foam.getAttribute("position");
+    const color = foam.getAttribute("color");
+    for (let i = 0; i < crema.count; i++) {
+        const a = Math.atan2(crema.getY(i), crema.getX(i));
+        const ripple = Math.sin(8 * a + 2 * Math.sin(5 * a)) + 0.53 * Math.cos(a * 17);
+        const scale = 1 + 0.032 * ripple;
+        color.setXYZ(i, 0.39 + 0.17 * ripple, 0.132 + 0.06 * ripple, 0.026);
+        crema.setXYZ(i, crema.getX(i) * scale, crema.getY(i) * scale, crema.getZ(i) * 0.42);
+    }
+    coffee.translate(cupX, 0.6, cupZ);
+    foam.rotateX(Math.PI / 2).translate(cupX, 0.614, cupZ);
 }
 
 function createSteam(uniforms: { time: { value: number }; night: { value: number } }) {
@@ -414,13 +425,14 @@ function createSteam(uniforms: { time: { value: number }; night: { value: number
                 float h=vUv.y;
                 float up=7.0*h-time*1.93;
                 float swirl=texture2D(noiseMap,vec2(vUv.x*0.23,up*0.051)).r-0.85;
+                float eddy=texture2D(noiseMap,vec2(h*0.17-time*0.04,vUv.x*0.46)).r-0.85;
                 float x=vUv.x-0.5+sin(up)*h*0.145+swirl*h*0.52;
                 float width=0.042+0.21*h;
-                float spread=0.085+0.062*sin(1.5*up);
+                float spread=0.085+0.062*sin(1.5*up)+h*eddy*1.23;
                 float mist=1.0-smoothstep(0.,width,abs(abs(x)-spread));
                 float density=mist*smoothstep(0.0,0.13,h)*(1.0-smoothstep(0.16,0.98,h));
                 vec3 color=mix(vec3(0.86,0.81,0.74),vec3(0.78,0.83,1.0),night);
-                gl_FragColor=vec4(color,density*(0.26+swirl));
+                gl_FragColor=vec4(color,density*(0.244+swirl+eddy));
                 #include <colorspace_fragment>
             }`,
     });
@@ -429,10 +441,46 @@ function createSteam(uniforms: { time: { value: number }; night: { value: number
     return mesh;
 }
 
-export function createBlog() {
+// 木纹沿桌面连续转过封边。
+function createDesktop(surfaces: SceneSurfaces) {
+    const walnut = createParts();
+    const board = walnut.paint(
+        lathe(
+            [
+                [0, -0.17],
+                [2.58, -0.17],
+                [2.64, -0.158],
+                [2.711, -0.106],
+                [2.724, -0.068],
+                [2.72, -0.034],
+                [2.708, -0.012],
+                [2.668, 0],
+                [0, 0],
+            ],
+            96
+        ),
+        0x7b442d
+    );
+    const positions = board.getAttribute("position");
+    const uv = board.getAttribute("uv");
+    // 按超椭圆的极径展开圆环，保留桌板上下沿的圆角。
+    for (let i = 0; i < positions.count; i++) {
+        const x = positions.getX(i);
+        const y = positions.getY(i);
+        const z = positions.getZ(i);
+        const a = Math.atan2(z, x);
+        const corner = (Math.cos(a) ** 6 + Math.sin(a) ** 6) ** (-1 / 6);
+        positions.setXYZ(i, x * corner, y, z * corner * 0.556);
+        uv.setXY(i, z * corner * 0.16 - y * 0.3, x * corner * 0.194);
+    }
+    board.computeVertexNormals();
+    return walnut.assemble(surfaces.beams);
+}
+
+export function createBlog(surfaces: SceneSurfaces) {
     const group = new Group();
     const desk = new Group();
-    desk.position.y = tabletop.y;
+    desk.position.y = -1.087;
     group.add(desk);
 
     const aluminum = createParts();
@@ -447,8 +495,16 @@ export function createBlog() {
 
     const uniforms = { time: { value: 0 }, night: { value: 0 } };
     desk.add(
+        createDesktop(surfaces),
         aluminum.assemble(
-            new MeshStandardMaterial({ vertexColors: true, metalness: 0.62, roughness: 0.41, roughnessMap: grain })
+            new MeshStandardMaterial({
+                vertexColors: true,
+                metalness: 0.62,
+                roughness: 0.41,
+                roughnessMap: grain,
+                bumpMap: grain,
+                bumpScale: 0.002,
+            })
         ),
         fittings.assemble(new MeshStandardMaterial({ vertexColors: true, metalness: 0.76, roughness: 0.26 })),
         ceramic.assemble(
@@ -473,8 +529,8 @@ export function createBlog() {
         uniforms.night.value = night;
         display.cursor.visible = Math.cos(time * 5.6) >= 0;
         display.glass.emissiveIntensity = 1 + 0.28 * night;
-        display.spill.intensity = 0.3 + 1.25 * night;
-        lamp.glow.intensity = 2.3 + 6.3 * night;
+        display.spill.intensity = 0.3 + 0.88 * night;
+        lamp.glow.intensity = 2.65 + 8.15 * night;
     }
     update(0, 0);
     return { group, update };

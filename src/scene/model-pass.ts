@@ -7,7 +7,7 @@ import { DepthTexture, HalfFloatType, Mesh, PlaneGeometry, ShaderMaterial, Vecto
 import type { OrthographicCamera, Scene, WebGLRenderer } from "three";
 
 // 只在模型占据的区域采样深度，避免把背景云层或其他作品误判成遮挡物。
-export function createModelPass(renderer: WebGLRenderer, scene: Scene, camera: OrthographicCamera) {
+export function createModelPass(renderer: WebGLRenderer, camera: OrthographicCamera) {
     // 保留灯光和反射中超过白点的亮度。部分移动 GPU 不支持浮点多重采样。
     const gl = renderer.getContext();
     const hdr = gl instanceof WebGL2RenderingContext && renderer.extensions.has("EXT_color_buffer_float");
@@ -57,7 +57,8 @@ export function createModelPass(renderer: WebGLRenderer, scene: Scene, camera: O
 
             // 只让超出显示白点的光源向相邻表面散射，避免白墙、纸张泛白。
             vec3 glow(vec2 uv) {
-                return max(texture2D(image, uv).rgb - 1.0, 0.0);
+                vec3 excess = max(texture2D(image, uv).rgb - 1.0, 0.0);
+                return excess / (1.0 + 0.32 * excess);
             }
 
             void main() {
@@ -81,7 +82,7 @@ export function createModelPass(renderer: WebGLRenderer, scene: Scene, camera: O
                     }
                 }
                 vec3 surface = color.rgb / color.a;
-                surface *= exp(-occlusion * vec3(0.106,0.10,0.086));
+                surface *= exp(-occlusion * vec3(0.129,0.117,0.099));
                 #ifdef HDR_MODEL
                     surface += radiance;
                     vec3 excess = max(surface - 0.64, 0.0);
@@ -94,29 +95,35 @@ export function createModelPass(renderer: WebGLRenderer, scene: Scene, camera: O
     );
     composite.frustumCulled = false;
 
-    // 模型先在线性空间渲染，预编译时也要选择同一输出空间。
-    if (!gl.isContextLost()) {
-        renderer.setRenderTarget(target);
-        try {
-            renderer.compile(scene, camera);
-        } finally {
-            renderer.setRenderTarget(null);
+    return (scene: Scene) => {
+        // 模型先在线性空间渲染，预编译时也要选择同一输出空间。
+        if (!gl.isContextLost()) {
+            renderer.setRenderTarget(target);
+            try {
+                renderer.compile(scene, camera);
+            } finally {
+                renderer.setRenderTarget(null);
+            }
         }
-    }
 
-    return (box: DOMRect) => {
-        const scale = renderer.getPixelRatio();
-        target.setSize(Math.round(box.width * scale), Math.round(box.height * scale));
-        uniforms.pixel.value.set(1 / target.width, 1 / target.height);
-        uniforms.depthRange.value = camera.far - camera.near;
-        uniforms.pixelsPerUnit.value = (target.height * camera.zoom) / (camera.top - camera.bottom);
+        return (box: DOMRect) => {
+            const scale = renderer.getPixelRatio();
+            // CSS 网格分配小数像素，临界尺寸相邻两列可能相差一个像素。
+            const width = Math.round(box.width * scale);
+            const height = Math.round(box.height * scale);
+            if (Math.abs(target.width - width) > 1 || Math.abs(target.height - height) > 1)
+                target.setSize(width, height);
+            uniforms.pixel.value.set(1 / target.width, 1 / target.height);
+            uniforms.depthRange.value = camera.far - camera.near;
+            uniforms.pixelsPerUnit.value = (target.height * camera.zoom) / (camera.top - camera.bottom);
 
-        renderer.setRenderTarget(target);
-        renderer.clear();
-        renderer.render(scene, camera);
-        renderer.setRenderTarget(null);
-        const layer = renderer.domElement.getBoundingClientRect();
-        renderer.setViewport(box.left - layer.left, layer.bottom - box.bottom, box.width, box.height);
-        renderer.render(composite, camera);
+            renderer.setRenderTarget(target);
+            renderer.clear();
+            renderer.render(scene, camera);
+            renderer.setRenderTarget(null);
+            const layer = renderer.domElement.getBoundingClientRect();
+            renderer.setViewport(box.left - layer.left, layer.bottom - box.bottom, box.width, box.height);
+            renderer.render(composite, camera);
+        };
     };
 }

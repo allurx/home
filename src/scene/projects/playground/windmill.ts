@@ -14,8 +14,8 @@ import {
     ShaderMaterial,
 } from "three";
 import type { BufferGeometry } from "three";
-import { createParts } from "./parts";
-import { grain, type IslandSurfaces } from "./surface";
+import { createParts } from "../../parts";
+import { createPrint, grain, type SceneSurfaces } from "../../surface";
 
 const plaster = 0xffe8c3;
 const timber = 0x643722;
@@ -136,22 +136,6 @@ function addCottage({ box, drum }: Parts, { glass, masonry, tiles, trim, brass }
         box(cedar, 0.032, 0.3, 0.035).translate(center, 1.48, z + outward * 0.07);
         box(cedar, 0.3, 0.032, 0.035).translate(center, 1.48, z + outward * 0.07);
     }
-
-    // 从背面看，世界坐标的 +X 在左，用深色窗棂拼出 </>。
-    box(timber, 1.13, 0.66, 0.095).translate(center, 0.68, back);
-    glass.box(0xffffff, 1, 0.54, 0.04).translate(center, 0.68, back - 0.048);
-    trim.box(teal, 1.22, 0.075, 0.18).translate(center, 0.35, back - 0.06);
-    const ink = 0x242031;
-    for (const side of [-1, 1]) {
-        for (const half of [-1, 1]) {
-            box(ink, 0.245, 0.07, 0.038)
-                .rotateZ(-side * half * 0.68)
-                .translate(center + side * 0.306, 0.68 + half * 0.065, back - 0.079);
-        }
-    }
-    box(ink, 0.46, 0.07, 0.038)
-        .rotateZ(-1.21)
-        .translate(center, 0.68, back - 0.079);
 
     // 前门和石阶。
     box(timber, 0.56, 0.68, 0.1).translate(center, 0.46, front);
@@ -320,7 +304,7 @@ function createSmoke() {
                 vUv = uv;
                 float h = uv.y;
                 vec4 center = modelViewMatrix * vec4(0.57 * h * h, 1.46 * h, -0.12 * h, 1.0);
-                center.x += position.x;
+                center.x += position.x * length(modelViewMatrix[0].xyz);
                 gl_Position = projectionMatrix * center;
             }`,
         fragmentShader: `
@@ -355,7 +339,7 @@ function createSmoke() {
     return { smoke, uniforms };
 }
 
-export function createWindmill(surfaces: IslandSurfaces) {
+export function createWindmill(surfaces: SceneSurfaces) {
     const group = new Group();
     const beams = createParts();
     const finishes = {
@@ -365,24 +349,33 @@ export function createWindmill(surfaces: IslandSurfaces) {
         trim: createParts(),
         brass: createParts(),
     };
+    // 玻璃保留冷色天空的反射，屋里的暖光越靠近窗框越暗。
+    const { context, texture } = createPrint(64, 64);
+    const light = context.createRadialGradient(37, 29, 2, 37, 29, 39);
+    light.addColorStop(0, "#fff8ca");
+    light.addColorStop(0.42, "#ffc55c");
+    light.addColorStop(0.79, "#de6b2a");
+    light.addColorStop(1, "#82372e");
+    context.fillStyle = light;
+    context.fillRect(0, 0, 64, 64);
     const windows = new MeshStandardMaterial({
         vertexColors: true,
-        roughness: 0.145,
-        metalness: 0.26,
-        emissive: 0xff9832,
+        roughness: 0.19,
+        metalness: 0.31,
+        emissive: 0xffcd87,
+        emissiveMap: texture,
     });
     addCottage(beams, finishes);
     addMill(beams, finishes);
     const rotor = createRotor(
         new MeshStandardMaterial({ vertexColors: true, roughness: 0.82, bumpMap: grain, bumpScale: 0.012 })
     );
-    // 窗玻璃上沿接住天光，夜晚由室内的暖光覆盖。
     const panes = finishes.glass.assemble(windows);
     const colors = panes.geometry.getAttribute("color");
     const uvMap = panes.geometry.getAttribute("uv");
     for (let i = 0; i < colors.count; i++) {
         const sky = uvMap.getY(i);
-        colors.setXYZ(i, 0.045 + sky * 0.25, 0.17 + sky * 0.48, 0.22 + sky * 0.58);
+        colors.setXYZ(i, 0.016 + sky * 0.21, 0.035 + sky * 0.55, 0.09 + sky * 0.72);
     }
     group.add(
         beams.assemble(surfaces.beams),
@@ -416,8 +409,8 @@ export function createWindmill(surfaces: IslandSurfaces) {
     group.add(flag, smoke);
 
     function update(time: number, night: number) {
-        rotor.rotation.z = 0.65 - time * 0.48;
-        windows.emissiveIntensity = night * 2.3;
+        rotor.rotation.z = 0.65 - time * 0.48 + 0.054 * Math.sin(1.25 * time);
+        windows.emissiveIntensity = 0.032 + night * 3.37;
 
         for (let i = 0; i < cloth.count; i++) {
             const u = uv.getX(i);

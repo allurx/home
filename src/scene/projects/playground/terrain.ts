@@ -18,14 +18,14 @@ import {
     ShaderMaterial,
     Vector3,
 } from "three";
-import type { IslandSurfaces } from "./surface";
+import type { SceneSurfaces } from "../../surface";
 
 const tau = 2 * Math.PI;
 const riverHeading = Math.PI / 6;
 const pond = { x: 0.1, z: 2.61, radiusX: 0.95, radiusZ: 0.73 };
 
 // 相邻地层共用同一圈轮廓。草坪与池面交界保持水平，岩层沿相同的断面起伏。
-function createCliff(surfaces: IslandSurfaces) {
+function createCliff(surfaces: SceneSurfaces) {
     const positions: number[] = [];
     const colors: number[] = [];
     const uv: number[] = [];
@@ -67,23 +67,24 @@ function createCliff(surfaces: IslandSurfaces) {
         above = below;
     }
 
-    for (const radius of [1.2, 1.95, 2.56, 2.94, 3.31]) layer(radius, 0, 0, 0x99bf58);
+    for (const radius of [1.2, 1.95, 2.56, 2.94, 3.31]) layer(radius, 0, 0, 0x8cb557);
     layer(3.38, -0.085, 0.046, 0x88b649);
     layer(3.36, -0.22, 0.105, 0x669641);
     layer(3.27, -0.31, 0.134, 0x526f37);
     const grassVertices = positions.length / 3;
     layer(3.19, -0.38, 0.135, 0x644a35);
-    layer(3.22, -0.59, 0.155, 0x987050);
-    layer(3.09, -0.72, 0.155, 0x6e5040);
-    layer(3.03, -0.81, 0.17, 0x544139);
-    layer(3.09, -0.89, 0.18, 0xa78b6e);
-    layer(2.94, -1.08, 0.22, 0x927665);
-    layer(2.72, -1.21, 0.24, 0x675150);
-    layer(2.69, -1.29, 0.25, 0x86716c);
-    layer(2.39, -1.6, 0.29, 0x73636b);
-    layer(1.65, -1.95, 0.31, 0x635765);
-    layer(0.7, -2.36, 0.16, 0x504a60);
-    layer(0, -2.63, 0, 0x484563);
+    layer(3.03, -0.59, 0.155, 0x987050);
+    layer(2.91, -0.72, 0.155, 0x6e5040);
+    layer(2.8, -0.81, 0.17, 0x544139);
+    layer(2.86, -0.89, 0.18, 0xa78b6e);
+    layer(2.61, -1.06, 0.22, 0x927665);
+    layer(2.47, -1.21, 0.24, 0x675150);
+    layer(2.3, -1.29, 0.25, 0x86716c);
+    layer(1.98, -1.6, 0.29, 0x73636b);
+    layer(1.61, -1.95, 0.31, 0x635765);
+    layer(1.08, -2.33, 0.24, 0x50475c);
+    layer(0.66, -2.76, 0.16, 0x514457);
+    layer(0, -3.13, 0, 0x484563);
 
     const geometry = new BufferGeometry();
     geometry.setAttribute("position", new Float32BufferAttribute(positions, 3));
@@ -140,26 +141,33 @@ function createIvy() {
     return geometry;
 }
 
-function createOutcrops(surfaces: IslandSurfaces) {
+function createOutcrops(surfaces: SceneSurfaces) {
     // 压平上下断面，横向错开棱角，做出从岩层中露出的石块。
     const slab = new IcosahedronGeometry(1, 1);
     const vertices = slab.getAttribute("position");
+    const colors: number[] = [];
     for (let i = 0; i < vertices.count; i++) {
         const x = vertices.getX(i);
         const y = vertices.getY(i);
         const z = vertices.getZ(i);
         const edge = 1 + 0.14 * Math.sin(x * 5 + z * 7);
         vertices.setXYZ(i, x * edge, Math.min(0.59, Math.max(-0.62, y)) + x * 0.1, z * edge + 0.15 * y);
+
+        // 上缘的苔藓压低岩石的红色，底部凹处只接到少量偏冷的天光。
+        const moss = Math.max(0, y - 0.25 + 0.19 * Math.cos(6 * x + 11 * z));
+        const light = 0.87 + 0.47 * y;
+        colors.push(light - 0.49 * moss, light + 0.12 * moss, 0.91 - 0.36 * moss + 0.24 * y);
     }
+    slab.setAttribute("color", new Float32BufferAttribute(colors, 3));
     slab.computeVertexNormals();
 
     const clusters = 38;
     const shore = [0.82, 1.16, 1.85, 2.13, 2.69, 3.21, 3.5, 3.97, 4.72, 5.06, 5.4];
-    const rocks = new InstancedMesh(slab, surfaces.pathStone, clusters * 4 + shore.length * 2);
+    const rocks = new InstancedMesh(slab, surfaces.cliff, clusters * 5 + shore.length * 2);
     const vines = new InstancedMesh(
         createIvy(),
         new MeshLambertMaterial({ side: DoubleSide, vertexColors: true }),
-        clusters * 10
+        clusters * 15
     );
     rocks.count = vines.count = 0;
     const stone = new Object3D();
@@ -172,14 +180,14 @@ function createOutcrops(surfaces: IslandSurfaces) {
     }
 
     for (let i = 0; i < clusters; i++) {
-        const angle = (i / clusters) * tau + 0.04 * Math.sin(i * 7);
+        const angle = (i / clusters) * tau + 0.068 * Math.sin(i * 7);
         if (angle > 0.25 && angle < 0.82) continue;
 
         const size = 0.43 + 0.18 * Math.cos(i * 23);
         const x = Math.sin(angle);
         const z = Math.cos(angle);
-        const height = -0.89 + 0.13 * Math.sin(i * 2.7);
-        stone.position.set(x * 2.94, height, z * 2.94);
+        const height = -0.78 + 0.1 * Math.sin(i * 2.7);
+        stone.position.set(x * 2.82, height, z * 2.82);
         stone.scale.set(size * 1.27, size, size * 0.88);
         stone.rotation.set(-0.32, angle, 0.18 * Math.sin(i * 2), "YXZ");
         place(rocks, i % 2 ? 0xac8866 : 0x947863);
@@ -189,23 +197,33 @@ function createOutcrops(surfaces: IslandSurfaces) {
         place(rocks, i % 3 ? 0x917556 : 0x706350);
 
         if (i % 3 !== 0) {
-            stone.position.set(x * 2.4, height - 0.57, z * 2.4);
+            stone.position.set(x * 2.14, height - 0.5, z * 2.14);
             stone.scale.set(0.53, size * 1.26, 0.54);
             stone.rotation.set(-0.49, angle - 0.14, 0.21 * Math.cos(i * 7), "YXZ");
             place(rocks, i % 2 ? 0x826a65 : 0x70606e);
 
-            stone.position.set(x * 2.81 + z * 0.22, height - 0.29, z * 2.81 - x * 0.22);
+            stone.position.set(x * 2.6 + z * 0.22, height - 0.29, z * 2.6 - x * 0.22);
             stone.scale.set(size * 0.53, 0.12, 0.3);
             place(rocks, i % 2 ? 0x9b846d : 0x8b7064);
         }
 
+        // 不同长度的岩柱向岛底聚拢，形成不规则的断面。
+        if (i % 2 === 0) {
+            const reach = 0.5 + 0.5 * Math.sin(i * 5);
+            const radius = 1.7 - 0.69 * reach;
+            stone.position.set(x * radius, -1.8 - 0.46 * reach, z * radius);
+            stone.scale.set(0.37, 0.59 + size * 0.77, 0.41);
+            stone.rotation.set(-0.57, angle, 0.23 * Math.sin(i * 4), "YXZ");
+            place(rocks, i % 4 ? 0x766174 : 0x907471);
+        }
+
         // 垂下的藤蔓沿岩石轮廓逐渐收细。
-        const length = 2 + ((i * 13) % 9);
+        const length = 2 + Math.floor(13.5 * (0.5 + 0.5 * Math.sin(23.74 * i + 0.74)) ** 1.6);
         for (let j = 0; j < length; j++) {
             const r = 3.42 + 0.06 * Math.sin(11 * angle) - 0.11 * Math.exp(-j);
-            const span = 0.19 - 0.01 * j;
-            const sway = 0.065 * Math.sin(i + 0.76 * j);
-            stone.position.set(x * r + z * sway, -0.012 - j * 0.094, z * r - x * sway);
+            const span = 0.21 - 0.009 * j;
+            const sway = 0.065 * Math.sin(i + 0.76 * j) + 0.014 * j * Math.cos(i);
+            stone.position.set(x * r + z * sway, -0.012 - j * 0.106, z * r - x * sway);
             stone.scale.set(span, span * 1.15, span * 0.85);
             stone.rotation.set(-0.34, angle + j * 2.4, 0.18 * Math.cos(j), "YXZ");
             place(vines, j % 3 ? 0x498446 : 0x91b642);
@@ -281,21 +299,21 @@ function createPond(uniforms: WaterUniforms) {
             float waves = ripple(p * vec2(5., 13.) - drift);
             float ripples = ripple(p * vec2(12., 36.) + drift * 1.4 + waves);
             float shore = smoothstep(.53, 1., length(poolUV) + .08 * (waves - .5));
-            vec3 bottom = mix(vec3(.006,.19,.26), vec3(.17,.68,.51), shore);
+            vec3 bottom = mix(vec3(.003,.135,.21), vec3(.118,.65,.47), shore);
             diffuseColor.rgb = bottom * (.75 + .38 * waves + .19 * ripples);
 
-            // 将池面反射方向投到风车底层窗所在的平面。转到背面时，暖色倒影自然移出池面。
-            vec3 slope = normalize(vec3(.19 * (waves - .5), 1., .26 * (ripples - .5)));
+            // 将池面反射方向投到风车底层窗所在的平面。
+            vec3 slope = normalize(vec3(.27 * (waves - .5), 1., .37 * (ripples - .5)));
             vec3 ray = reflect(-eye, slope);
             vec3 windowCenter = vec3(.67,.65,-1.7);
             vec2 windowUV = vec2(p.x, 0.) - windowCenter.xy + ray.xy * ((p.y - windowCenter.z) / max(.1, -ray.z));
             vec2 pane = abs(windowUV) / vec2(.16,.23);
             float glass = (1. - smoothstep(.56, 1.18, max(pane.x, pane.y))) * smoothstep(.2, .6, -ray.z);
-            float glint = smoothstep(.68,.92, ripples * .8 + waves * .2);
+            float glint = smoothstep(.61,.88, ripples * .8 + waves * .2);
             float fresnel = pow(1. - clamp(dot(eye, slope), 0., 1.), 5.);
             vec3 sky = mix(vec3(.55,.79,.96), vec3(.16,.23,.52), night);
             totalEmissiveRadiance = sky * (.55 * fresnel + .64 * glint + .018);
-            totalEmissiveRadiance += glass * mix(vec3(.05,.07,.08), vec3(1.22,.57,.16), night);
+            totalEmissiveRadiance += glass * mix(vec3(.08,.14,.15), vec3(2.3,.94,.19), night);
         `
             );
     };
@@ -315,7 +333,7 @@ function createStream(uniforms: WaterUniforms) {
         const x = uv.getX(i) - 0.5;
         const t = 1 - 1.2 * uv.getY(i);
         const fall = Math.max(0, t);
-        const width = 1.08 - 0.3 * fall + 0.96 * fall ** 2;
+        const width = 1.08 - 0.51 * fall + 1.43 * fall ** 2;
         const speed = 0.79 + 0.14 * Math.cos(x * 14) + 0.08 * Math.sin(x * 28);
         const z = 3.37 + (t < 0 ? 2.6 : speed) * t;
         points.setXYZ(i, x * width, 0.033 - 3.55 * fall * fall, z);
@@ -353,16 +371,16 @@ function createStream(uniforms: WaterUniforms) {
                 float bubbles = ripple(vec2(67. * across, 54. * travel));
                 float plume = ripple(vec2(13. * across, 2. * travel));
                 float lip = 1. - smoothstep(.03, .16, abs(flow.y - .025));
-                float foam = smoothstep(.33, .84, .43 * threads + .32 * plume + .25 * bubbles + .14 * lip);
-                vec3 deep = mix(vec3(.009,.23,.33), vec3(.083,.63,.68), swell);
+                float foam = smoothstep(.36, .81, .43 * threads + .32 * plume + .25 * bubbles + .17 * lip + .17*t);
+                vec3 deep = mix(vec3(.004,.14,.29), vec3(.046,.56,.65), swell);
                 vec3 water = mix(deep, vec3(.86,.98,1.), foam);
-                water += vec3(.85) * smoothstep(.76,.96, .45 * threads + .55 * bubbles);
-                water *= mix(vec3(1.), vec3(.17,.31,.59), night);
+                water += vec3(.95) * smoothstep(.74,.96, .45 * threads + .55 * bubbles);
+                water *= mix(vec3(1.), vec3(.18,.38,.66), night);
 
-                float margin = 1. - abs(2. * flow.x - 1.) + (plume - .58) * (.17 + .61 * t);
-                float edge = smoothstep(.0, .084 + .18 * t, margin);
+                float margin = 1. - abs(2. * flow.x - 1.) + (plume - .5) * (.22 + .72 * t);
+                float edge = smoothstep(.0, .118 + .29 * t, margin);
                 // 面向镜头时，水幕也要在模型视口的下缘之前散入云中。
-                float fade = 1. - smoothstep(.61, .77, t + .085 * (.56 - threads));
+                float fade = 1. - smoothstep(.57, .787, t + .087 * (.54 - threads));
                 float alpha = edge * fade * smoothstep(-.19, .01, flow.y + (swell - .5) * .075);
                 if (alpha < .015) discard;
                 gl_FragColor = vec4(water, alpha);
@@ -374,7 +392,7 @@ function createStream(uniforms: WaterUniforms) {
 
 function createSpray(uniforms: WaterUniforms) {
     const mist = new Mesh(
-        new PlaneGeometry(2.06, 1.41),
+        new PlaneGeometry(1.62, 0.79),
         new ShaderMaterial({
             uniforms,
             transparent: true,
@@ -390,16 +408,16 @@ function createSpray(uniforms: WaterUniforms) {
             ${waterNoise}
             varying vec2 offset;
             void main() {
-                vec2 uv = offset * vec2(4., 3.) + vec2(0., time * 1.67);
+                vec2 uv = offset * vec2(3.3, 2.2) + vec2(-time * .43, time * 1.22);
                 float billow = ripple(uv) + .43 * ripple(uv * 2.4) + .21 * ripple(uv * 5.1);
-                float fade = 1. - smoothstep(.31, 1., length(offset) + .22 * (.8 - billow));
-                vec3 color = mix(vec3(.81,.97,1.), vec3(.25,.32,.67), night);
-                gl_FragColor = vec4(color, .61 * fade * smoothstep(.33, 1.34, billow));
+                float fade = 1. - smoothstep(.24, 1., length(offset) + .22 * (.8 - billow));
+                vec3 color = mix(vec3(.81,.97,1.), vec3(.27,.45,.75), night);
+                gl_FragColor = vec4(color, .79 * fade * smoothstep(.26, 1.24, billow));
                 #include <colorspace_fragment>
             }`,
         })
     );
-    mist.position.set(0, -1.24, 4.24);
+    mist.position.set(0, -1.33, 4.24);
     mist.renderOrder = 1;
     return mist;
 }
@@ -452,7 +470,7 @@ function createWaterfall() {
     return { group, update };
 }
 
-export function createTerrain(surfaces: IslandSurfaces) {
+export function createTerrain(surfaces: SceneSurfaces) {
     const group = new Group();
     const river = createWaterfall();
     group.add(createCliff(surfaces), ...createOutcrops(surfaces), river.group);

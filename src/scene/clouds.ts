@@ -65,19 +65,25 @@ const fragmentShader = `
         vec4 texel = texture2D(cloud,cloudUV);
         float fog = smoothstep(-100.0, VIEW_DISTANCE, depth);
         vec3 daylight = mix(texel.rgb, vec3(69.0,132.0,180.0)/255.0, fog);
+        // 云底接收散射的蓝光，云顶附近保留暖色亮边。
+        float shadow = (1.0-smoothstep(0.52,0.95,texel.r))*(1.-fog);
+        daylight *= vec3(1.0) - vec3(0.123,0.066,0.018) * shadow;
+        daylight += vec3(0.045,0.023,0.) * smoothstep(0.92,1.,texel.r) * screen.x;
         // 夜间保留纹理的亮度起伏，只给云顶受光的薄边加暖色。
         float lit = smoothstep(0.73, 1.0, texel.r);
         float crest = smoothstep(0.89,1.0,texel.r) * smoothstep(0.08,0.55,screen.y);
         vec3 moonlight = mix(vec3(0.12,0.13,0.31),vec3(0.40,0.41,0.67),lit);
         moonlight = mix(moonlight,vec3(1.0,0.75,0.76),0.57*crest);
         moonlight = mix(moonlight,vec3(0.63,0.47,0.78),fog);
-        float alpha = texel.a * pow(gl_FragCoord.z,20.0);
+        // 掠过镜头的近云不能遮住高空的日月和右上角控件。
+        float altitude = 1.0 - smoothstep(0.51, 0.87, screen.y);
+        float alpha = texel.a * pow(gl_FragCoord.z,20.0) * altitude * altitude;
         if(front) {
-            // 近云只在岛脚柔和交叠。岛底越过屏顶时，前景自然完全移出画面。
+            // 近云只掠过房屋底部，屋底越过屏顶时前景完全移出画面。
             vec2 p = (screen - mist.xy) / mist.zw;
             alpha *= (1.0-smoothstep(50.0,FOREGROUND_DISTANCE,depth))
                 * (1.0-smoothstep(0.28,0.5,abs(p.x)))
-                * smoothstep(0.0,0.06,p.y) * (1.0-smoothstep(0.06,0.26,p.y));
+                * smoothstep(0.0,0.035,p.y) * 0.6 * (1.0-smoothstep(0.035,0.13,p.y));
         }
         gl_FragColor = vec4(mix(daylight,moonlight,night),alpha);
     }
@@ -142,7 +148,7 @@ export function createClouds(renderer: WebGLRenderer, requestFrame: () => void) 
 
     function drawBackground(time: number, night: number, gaze: Vector2) {
         uniforms.travel.value = (time * 30) % loopLength;
-        uniforms.cameraOffset.value.set(gaze.x * size.x * 0.25, -gaze.y * size.y * 0.15);
+        uniforms.cameraOffset.value.set(gaze.x * Math.min(260, size.x * 0.22), -gaze.y * Math.min(38, size.y * 0.06));
         uniforms.night.value = night;
         renderer.clear();
         renderer.setViewport(0, 0, size.x, size.y);
@@ -151,16 +157,16 @@ export function createClouds(renderer: WebGLRenderer, requestFrame: () => void) 
         render(renderer, false);
     }
 
-    function drawForeground(models: WebGLRenderer, island: DOMRect) {
+    function drawForeground(models: WebGLRenderer, house: DOMRect) {
         const bounds = models.domElement.getBoundingClientRect();
         uniforms.mist.value.set(
-            (island.left + island.width / 2) / size.x,
-            1 - island.bottom / size.y,
-            island.width / size.x,
-            island.height / size.y
+            (house.left + house.width / 2) / size.x,
+            1 - house.bottom / size.y,
+            house.width / size.x,
+            house.height / size.y
         );
         models.setViewport(-bounds.left, bounds.bottom - size.y, size.x, size.y);
-        models.setScissor(island.left - bounds.left, bounds.bottom - island.bottom, island.width, island.height);
+        models.setScissor(house.left - bounds.left, bounds.bottom - house.bottom, house.width, house.height);
         models.setScissorTest(true);
         render(models, true);
         models.setScissorTest(false);

@@ -4,20 +4,24 @@ SPDX-License-Identifier: Apache-2.0
 -->
 
 <svg xmlns="http://www.w3.org/2000/svg">
-    <symbol id="plane" viewBox="0 0 64 56" stroke-linejoin="round" stroke="#183765" stroke-width="2">
-        <path d="M3 19 61 3 25 34Z" fill="#fff" />
-        <path d="M20 29 61 3 23 47Z" fill="#80b6ef" />
-        <path d="M23 47 30 33 44 35Z" fill="#498bd3" />
-        <path d="M26 32 61 3 49 52Z" fill="#f7fcff" />
-        <path d="m34 33 11 9" stroke="#badaf7" stroke-linecap="round" />
+    <symbol id="plane" viewBox="0 0 64 56" stroke-linejoin="round" stroke="#193d6c" stroke-width="1.6">
+        <linearGradient id="paper" x1="0" y1=".2" x2=".85" y2="1">
+            <stop stop-color="#fff9e8" />
+            <stop offset=".65" stop-color="#f9fcff" />
+            <stop offset="1" stop-color="#bee0fa" />
+        </linearGradient>
+        <linearGradient id="crease" x2=".8" y2=".4">
+            <stop stop-color="#4076b2" />
+            <stop offset="1" stop-color="#bbdcff" />
+        </linearGradient>
+        <path d="M3 19 61 3 23 31Z" fill="url(#paper)" />
+        <path d="M20 29 61 3 23 47Z" fill="url(#crease)" />
+        <path d="M23 47 28 32 44 35Z" fill="#4573a3" />
+        <path d="M26 32 61 3 49 52Z" fill="url(#paper)" />
+        <path d="M29 32 55 10 32 34Z" fill="#fff" stroke="none" />
     </symbol>
     <symbol id="flight-trail" viewBox="0 0 170 66">
         <path d="M2 49C58 73 108 38 82 19C56 0 39 82 165 6" />
-    </symbol>
-    <symbol id="flock" viewBox="0 0 124 90">
-        <path d="M7 27Q23 18 32 32Q39 19 55 21Q42 24 33 39Q23 25 7 27" />
-        <path d="M56 60Q69 55 78 68Q84 57 99 61Q84 63 78 74Q67 60 56 60" />
-        <path d="M84 8Q94 4 103 14Q109 6 120 10Q108 11 103 19Q94 9 84 8" />
     </symbol>
     <symbol id="github" viewBox="0 0 24 24">
         <path

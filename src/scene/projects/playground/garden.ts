@@ -23,8 +23,8 @@ import {
     Vector3,
 } from "three";
 import type { Material } from "three";
-import { grain } from "./surface";
-import type { IslandSurfaces } from "./surface";
+import { grain } from "../../surface";
+import type { SceneSurfaces } from "../../surface";
 
 type Triple = [number, number, number];
 
@@ -70,7 +70,7 @@ function createLeafCluster() {
     const colors: number[] = [];
 
     function vertex(p: Vector3, light: number) {
-        const tint = light * (0.93 + 0.39 * p.y);
+        const tint = light * (0.86 + 0.45 * p.y);
         positions.push(p.x, p.y, p.z);
         colors.push(tint * (1 + p.y * 0.36), tint, tint * (1 - p.y * 0.3));
     }
@@ -79,8 +79,8 @@ function createLeafCluster() {
         const angle = 2.4 * i + 0.31 * random();
         const axis = new Vector3(Math.cos(angle), 0.2 * i - 0.83, Math.sin(angle)).normalize();
         const cross = new Vector3(-axis.z, 0, axis.x).normalize();
-        for (let j = 0; j < 6; j++) {
-            const root = axis.clone().multiplyScalar(0.11 + 0.124 * j);
+        for (let j = 0; j < 5; j++) {
+            const root = axis.clone().multiplyScalar(0.11 + 0.15 * j);
             const direction = axis.clone().addScaledVector(cross, (j % 2 ? -1 : 1) * (0.55 + 0.72 * random()));
             direction.y += 0.71 * random() - 0.26;
             direction.normalize();
@@ -214,7 +214,7 @@ function createBlade() {
     return blade;
 }
 
-export function createGarden(surfaces: IslandSurfaces) {
+export function createGarden(surfaces: SceneSurfaces) {
     const group = new Group();
     const random = sequence(3627);
     const bark = new MeshStandardMaterial({
@@ -280,20 +280,18 @@ export function createGarden(surfaces: IslandSurfaces) {
             }
         }
 
-        crown(0x39804e, -0.06, 0.59, -0.15, 0.84, 0.18);
-        crown(0x629f43, -0.69, 0.61, 0.1, 0.59, 0.141);
+        crown(0x25664a, -0.06, 0.59, -0.15, 0.84, 0.18);
+        crown(0x4b8b40, -0.69, 0.61, 0.1, 0.59, 0.141);
         crown(0x72aa37, 0.43, 0.65, 0.06, 0.51, 0.15);
-        crown(0x559038, 0, 0.65, 0.47, 0.48, 0.14);
+        crown(0x43863d, 0, 0.65, 0.47, 0.48, 0.14);
         crown(0x80b73d, -0.38, 0.74, 0.38, 0.56, 0.15);
-        crown(0xa0c24b, 0.25, 0.79, 0.16, 0.51, 0.15);
+        crown(0xb4ca42, 0.25, 0.79, 0.16, 0.51, 0.15);
         crown(0x69a238, -0.56, 0.79, -0.24, 0.5, 0.15);
-        crown(0x99bf43, -0.15, 0.89, -0.04, 0.53, 0.132);
+        crown(0xbacd47, -0.15, 0.89, -0.04, 0.53, 0.132);
     }
 
-    tree(-2.23, 0.37, 3.13, 0.94);
-    tree(-2.14, -1.42, 2.13, 0.49);
-    tree(2.36, -1.38, 1.97, 0.51);
-    tree(2.68, -0.3, 1.42, 0.42);
+    tree(-2.23, 0.37, 3.17, 1.04);
+    tree(2.43, -1.22, 1.89, 0.59);
 
     function shrub(x: number, z: number, r: number) {
         for (let i = 0; i < 5; i++) {
@@ -309,11 +307,14 @@ export function createGarden(surfaces: IslandSurfaces) {
     }
 
     shrub(-2.63, -0.44, 0.46);
+    shrub(-2.04, -1.21, 0.64);
+    shrub(1.96, -1.71, 0.45);
     shrub(-2.13, 0.71, 0.32);
     shrub(-1.49, 0.44, 0.35);
     shrub(0.37, 0.74, 0.26);
     shrub(2.12, 0.4, 0.43);
     shrub(2.74, 0.11, 0.27);
+    shrub(2.68, -0.42, 0.54);
     shrub(-1.58, 2.36, 0.26);
 
     // 篱笆沿岛缘分成两段，给门前的小径和水面留出缺口。
@@ -398,7 +399,7 @@ export function createGarden(surfaces: IslandSurfaces) {
             const r = 0.096 * Math.sqrt(i);
             const u = x + Math.cos(a) * r;
             const v = z + Math.sin(a) * r;
-            if (v > 0.65 && (Math.abs(u - pathX(v)) < 0.38 || Math.hypot(u + 0.71, v - 2.56) < 0.42)) continue;
+            if (v > 0.65 && Math.abs(u - pathX(v)) < 0.38) continue;
             const h = i === 0 ? 0.281 + 0.107 * random() : 0.11 + 0.145 * random();
             const daisy = random() < 0.31;
             flower(u, v, h, daisy ? 0xfff4d7 : color, daisy ? 8 : 5);
@@ -406,6 +407,8 @@ export function createGarden(surfaces: IslandSurfaces) {
     }
 
     bouquet(-1.95, 1.25, 0xffcd34);
+    bouquet(-2.68, 0.73, 0xff8aa3);
+    bouquet(-1.39, 1.41, 0xfffcde);
     bouquet(-1.05, 0.99, 0xff6782);
     bouquet(-1.33, 2.1, 0xffe447);
     bouquet(-1.24, 2.7, 0xff8aa3);
@@ -413,6 +416,7 @@ export function createGarden(surfaces: IslandSurfaces) {
     bouquet(0.2, 1.92, 0xff6c72);
     bouquet(0.12, 1.17, 0xfff9df);
     bouquet(1.47, 1.04, 0xffdb2f);
+    bouquet(1.96, 0.87, 0xff6579);
     bouquet(2.4, 1.27, 0xff758c);
     bouquet(1.32, -1.42, 0xf5ac28);
     bouquet(0.26, -1.92, 0xc1a2f2);
@@ -420,8 +424,8 @@ export function createGarden(surfaces: IslandSurfaces) {
     bouquet(-1.43, -2.14, 0xf5c648);
 
     // 在黄金角上加少量扰动，避免草丛排成整齐的弧线。
-    for (let i = 0; i < 550; i++) {
-        const radius = 3.17 * Math.sqrt(i / 550);
+    for (let i = 0; i < 310; i++) {
+        const radius = 3.17 * Math.sqrt(i / 310);
         const azimuth = i * 2.39996 + 0.12 * Math.sin(i * 8);
         const x = radius * Math.cos(azimuth);
         const z = radius * Math.sin(azimuth);
