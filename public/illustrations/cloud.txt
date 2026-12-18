@@ -1,0 +1,14 @@
+cloud.png 的来源与许可
+
+本图取自《动态云朵》中的 cloud10.png，仅更改文件名，图像内容未改动。
+https://steamcommunity.com/sharedfiles/filedetails/?id=2002613179
+
+同一图像见 Mr.doob 的 Clouds 演示和 mrdoob 提交到 ROME “3 Dreams of Black” 的 cloud256.png。
+https://mrdoob.com/lab/javascript/webgl/clouds/
+https://github.com/dataarts/3-dreams-of-black/blob/77df59ed678b7209f1c6ce797e69294623699241/deploy/files/cloud256.png
+
+ROME 为其 3D 资产和纹理标注了 Creative Commons 署名-非商业性使用-相同方式共享 3.0 未本地化版本（CC BY-NC-SA 3.0）。
+https://github.com/dataarts/3-dreams-of-black/blob/4ddc49a1ee55a8bea80372a7a85ffc237eeec0ec/deploy/files/textures/LICENSE.txt
+https://creativecommons.org/licenses/by-nc-sa/3.0/
+
+上游声明没有单独列出这张早期纹理，尚未确认该声明是否涵盖此版本。请在复用或再分发前核实授权范围。

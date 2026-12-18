@@ -52,6 +52,6 @@ npm run preview
 
 以强制颜色模式打开首页时，不应加载场景脚本和纹理。退出该模式后，检查场景能否按当前主题和动画偏好显示。在窄屏上用 Tab 键离开外观菜单时，确认菜单已收起且下一项焦点可见。
 
-云海使用[《动态云朵》](https://steamcommunity.com/sharedfiles/filedetails/?id=2002613179)中的云纹理，原文件为 `cloud10.png`。修改云海或飞屋后，检查滚动时的前后景、昼夜切换、触控和键盘旋转、暂停及恢复。分享图 `public/og-image.jpg` 是单独保存的首页场景截图。
+云海使用的 `cloud.png` 随站点附带[来源与许可说明](../public/illustrations/cloud.txt)。修改云海或飞屋后，检查滚动时的前后景、昼夜切换、触控和键盘旋转、暂停及恢复。分享图 `public/og-image.jpg` 是单独保存的首页场景截图。
 
 场景使用的[木材](https://polyhaven.com/a/rough_wood)、[墙面](https://polyhaven.com/a/plaster_stone_wall_01)、[岩石](https://polyhaven.com/a/rock_face_03)和[草地](https://polyhaven.com/a/leafy_grass)贴图来自 Poly Haven，采用 [CC0](https://polyhaven.com/license)。更换时成对更新底色图与同名的 `-normal.webp` 法线图，并在[材质配置](../src/scene/surface.ts)中核对亮度和凹凸强度。
