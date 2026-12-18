@@ -138,6 +138,12 @@
 }
 
 @layer layout {
+    @property --cover-opacity {
+        syntax: "<number>";
+        inherits: false;
+        initial-value: 1;
+    }
+
     .shell {
         width: var(--width);
         margin-inline: auto;
@@ -189,17 +195,30 @@
     .models {
         opacity: 0;
     }
-    :root[data-scene="ready"] :is(.world[data-clouds], .models) {
-        opacity: 1;
+    :root[data-scene="ready"] {
+        .world[data-clouds],
+        .models {
+            opacity: 1;
+        }
+        .project-art,
+        .flying-house::before {
+            --cover-opacity: 0;
+        }
     }
-    /* 只在首帧可用时淡入。暂停、减少动态效果或丢失上下文时立即切换。 */
+    /* 淡入只跟随场景首帧。滚动改变单个模型的可见性时，封面与模型直接交替。 */
     :root[data-motion][data-scene="ready"] {
         .world,
-        .models,
-        .project-art[data-rendered],
-        .flying-house::before {
+        .models {
             transition: opacity 320ms ease-out;
         }
+        .project-art,
+        .flying-house::before {
+            transition: --cover-opacity 320ms ease-out;
+        }
+    }
+    .project-art[data-rendered],
+    .flying-house[data-rendered]::before {
+        opacity: var(--cover-opacity);
     }
     .horizon {
         background: var(--sky);
@@ -294,9 +313,6 @@
         pointer-events: none;
         inset: 0;
         background: var(--house-cover) center / contain no-repeat;
-    }
-    :root[data-scene="ready"] .flying-house::before {
-        opacity: 0;
     }
     .not-found {
         min-height: 100svh;
@@ -681,9 +697,6 @@
         width: min(100%, 24rem);
         aspect-ratio: 7/4.4;
         pointer-events: none;
-        :root[data-scene="ready"] &[data-rendered] {
-            opacity: 0;
-        }
     }
     .project-info {
         position: relative;

@@ -6,7 +6,7 @@
 import { Group, MathUtils, OrthographicCamera, PCFShadowMap, Scene, Vector2, WebGLRenderer } from "three";
 import { createSkyReflection, lightModel } from "./lighting";
 import { createClouds } from "./clouds";
-import { createModelPass } from "./model-pass";
+import { createModelPass, updateModelSlot } from "./model-pass";
 import { createProjectGallery } from "./projects";
 import { createGulls } from "./gulls";
 import { createHouse } from "./house";
@@ -165,8 +165,8 @@ export async function createScene(
         renderer.clear();
 
         // 让浏览器随文档滚动模型层，文字和模型不必等下一帧才能重新对齐。
-        const box = houseButton.getBoundingClientRect();
-        if (box.width && box.height && box.bottom > 0 && box.top < height) {
+        const box = updateModelSlot(houseButton, height);
+        if (box) {
             camera.right = (camera.top * box.width) / box.height;
             camera.left = -camera.right;
             camera.updateProjectionMatrix();

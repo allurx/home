@@ -6,6 +6,14 @@
 import { DepthTexture, HalfFloatType, Mesh, PlaneGeometry, ShaderMaterial, Vector2, WebGLRenderTarget } from "three";
 import type { OrthographicCamera, Scene, WebGLRenderer } from "three";
 
+// 模型层每帧都会清空。离屏位置保留封面，快速滚回时不用等待下一帧。
+export function updateModelSlot(slot: HTMLElement, viewportHeight: number) {
+    const box = slot.getBoundingClientRect();
+    const visible = box.width > 0 && box.height > 0 && box.bottom > 0 && box.top < viewportHeight;
+    slot.toggleAttribute("data-rendered", visible);
+    return visible ? box : undefined;
+}
+
 // 只在模型占据的区域采样深度，避免把背景云层或其他作品误判成遮挡物。
 export function createModelPass(renderer: WebGLRenderer, camera: OrthographicCamera) {
     // 保留灯光和反射中超过白点的亮度。部分移动 GPU 不支持浮点多重采样。

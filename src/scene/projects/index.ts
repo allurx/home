@@ -6,7 +6,7 @@
 import { MathUtils, OrthographicCamera, Scene } from "three";
 import type { DataTexture, WebGLRenderer } from "three";
 import { lightModel } from "../lighting";
-import { createModelPass } from "../model-pass";
+import { createModelPass, updateModelSlot } from "../model-pass";
 import { yieldToBrowser } from "../scheduling";
 import type { SceneSurfaces } from "../surface";
 import { createAura } from "./aura";
@@ -49,11 +49,8 @@ export async function createProjectGallery(
     function draw(time: number, night: number, elapsedSeconds: number, animate: boolean, viewportHeight: number) {
         for (const item of scenes) {
             const { slot, link, model, updateLighting } = item;
-            const box = slot.getBoundingClientRect();
-            // 只用已绘制的模型替换封面，快速跳转到尚未绘制的区域也有图可看。
-            const visible = box.width > 0 && box.height > 0 && box.bottom > 0 && box.top < viewportHeight;
-            slot.toggleAttribute("data-rendered", visible);
-            if (!visible) continue;
+            const box = updateModelSlot(slot, viewportHeight);
+            if (!box) continue;
 
             const active = animate && (link.matches(":focus-visible") || (hover.matches && link.matches(":hover")));
             item.emphasis = animate ? MathUtils.damp(item.emphasis, Number(active), 8, elapsedSeconds) : 0;
