@@ -155,7 +155,10 @@ export async function createScene(
         const elapsedSeconds = Math.min((now - previousFrameTime) / 1000, 0.05);
         previousFrameTime = now;
         if (animationEnabled) time += elapsedSeconds;
+
+        // 阻尼渐变只会逼近终点。差值小于千分之一时结束混合，让天空停止计算另一套光照。
         night = animationEnabled ? MathUtils.damp(night, targetNight, 6, elapsedSeconds) : targetNight;
+        if (Math.abs(night - targetNight) < 0.001) night = targetNight;
 
         if (animationEnabled) gaze.lerp(pointer, 1 - Math.exp(-elapsedSeconds * 0.603));
         clouds.drawBackground(time, night, gaze);

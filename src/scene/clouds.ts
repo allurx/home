@@ -159,6 +159,9 @@ export function createClouds(renderer: WebGLRenderer, requestFrame: () => void) 
     }
 
     function drawBackground(time: number, night: number, gaze: Vector2) {
+        // 纹理就绪前页面显示静态天空，加载成功会主动请求一帧。
+        if (!layer.visible) return;
+
         uniforms.travel.value = (time * 30) % loopLength;
         uniforms.cameraOffset.value.set(gaze.x * Math.min(260, size.x * 0.22), -gaze.y * Math.min(38, size.y * 0.06));
         uniforms.night.value = night;
@@ -169,6 +172,8 @@ export function createClouds(renderer: WebGLRenderer, requestFrame: () => void) 
     }
 
     function drawForeground(models: WebGLRenderer, house: DOMRect) {
+        if (!layer.visible) return;
+
         // 紧接飞屋合成，沿用它的视口。模型画布随正文滚动，高度可能小于天空。
         uniforms.house.value.set(
             (house.left + house.width / 2) / size.x,
