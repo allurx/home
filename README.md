@@ -22,4 +22,4 @@ npm run dev
 
 ## 许可证
 
-项目自有代码采用 [Apache License 2.0](LICENSE.txt)。[Fredoka 字体](public/fonts/OFL.txt) 和其他第三方资源保留各自的授权条件。复用云纹理前请查看[来源与许可说明](public/illustrations/cloud.txt)。构建产物中的 `THIRD-PARTY-LICENSES.txt` 收录随页面分发的第三方脚本许可。
+项目自有代码采用 [Apache License 2.0](LICENSE.txt)。[Fredoka 字体](public/fonts/OFL.txt) 和其他第三方资源保留各自的授权条件。构建产物中的 `THIRD-PARTY-LICENSES.txt` 收录随页面分发的第三方脚本许可。

@@ -52,6 +52,10 @@ npm run preview
 
 以强制颜色模式打开首页时，不应加载场景脚本和纹理。退出该模式后，检查场景能否按当前主题和动画偏好显示。在窄屏上用 Tab 键离开外观菜单时，确认菜单已收起且下一项焦点可见。
 
-云海使用的 `cloud.png` 随站点附带[来源与许可说明](../public/illustrations/cloud.txt)。修改云海或飞屋后，检查滚动时的前后景、昼夜切换、触控和键盘旋转、暂停及恢复。分享图 `public/og-image.jpg` 是单独保存的首页场景截图。
+云海使用[自制积云图集](../public/illustrations/cumulus.webp)。图集由三维密度场离线生成，按 2×2 排列。更换时保持云顶朝上、四周透明，并遵循[云层着色器](../src/scene/clouds.ts)的通道约定。RGB 存放光照数据，不能按普通彩色图片调色。
+
+云海的[日间封面](../public/illustrations/sky.webp)和[夜间封面](../public/illustrations/sky-night.webp)取自关闭动画时的天空画布。截取时隐藏日月，保持云线居中，方便不同宽高比的窗口裁切。分享图 `public/og-image.jpg` 是单独保存的首页场景截图。
+
+修改云海或飞屋后，检查滚动时的前后景、昼夜切换、触控和键盘旋转、暂停及恢复。
 
 场景使用的[木材](https://polyhaven.com/a/rough_wood)、[墙面](https://polyhaven.com/a/plaster_stone_wall_01)、[岩石](https://polyhaven.com/a/rock_face_03)和[草地](https://polyhaven.com/a/leafy_grass)贴图来自 Poly Haven，采用 [CC0](https://polyhaven.com/license)。更换时成对更新底色图与同名的 `-normal.webp` 法线图，并在[材质配置](../src/scene/surface.ts)中核对亮度和凹凸强度。

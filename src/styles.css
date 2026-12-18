@@ -47,7 +47,12 @@
         --ink: light-dark(#102c52, #f3f8ff);
         --line: light-dark(#dce8f4, #273d5c);
         --sun: light-dark(#ffb331, #ffd670);
-        --sky: linear-gradient(light-dark(#1e4877, #030b21), light-dark(#4584b4, #1d336b) 50%);
+        --sky: linear-gradient(
+            light-dark(#184c8e, #04081d),
+            light-dark(#93c6e8, #382f65) 51%,
+            light-dark(#4079a1, #202958)
+        );
+        --sky-cover: url("/illustrations/sky.webp");
         --house-cover: url("/illustrations/house.webp");
         --night: 0;
         --display: Fredoka, "Segoe UI", sans-serif;
@@ -64,11 +69,13 @@
         &[data-theme="dark"] {
             color-scheme: dark;
             --night: 1;
+            --sky-cover: url("/illustrations/sky-night.webp");
             --house-cover: url("/illustrations/house-night.webp");
         }
         @media (prefers-color-scheme: dark) {
             &:not([data-theme]) {
                 --night: 1;
+                --sky-cover: url("/illustrations/sky-night.webp");
                 --house-cover: url("/illustrations/house-night.webp");
             }
         }
@@ -222,25 +229,12 @@
     }
     .horizon {
         background: var(--sky);
-        &::before {
-            content: "";
-            position: absolute;
-            inset: 0;
-            opacity: var(--night);
-            background:
-                radial-gradient(circle, #fff 0.7px, transparent 1.3px) 17px 9px / 109px 127px,
-                radial-gradient(circle, #fff9 0.8px, transparent 1.4px) 60px 25px / 159px 89px,
-                radial-gradient(circle, #a7d7ffa6 0.65px, transparent 1.15px) 12px 6px / 55px 71px;
-        }
         overflow: clip;
         &::after {
             content: "";
             position: absolute;
-            inset: auto -4% 0;
-            height: min(75%, 48vw);
-            background: url("/illustrations/sky.svg") center / 100% 100% no-repeat;
-            filter: brightness(calc(1 - var(--night) * 0.52));
-            opacity: calc(1 - var(--night) * 0.5);
+            inset: 0 -4%;
+            background: var(--sky-cover) center / cover no-repeat;
             animation: drift 22s ease-in-out infinite alternate paused;
         }
         :root[data-motion]:not([data-scene="ready"]) &::after {
@@ -429,10 +423,6 @@
             margin: 2.125rem 0 0;
             align-self: center;
             flex-shrink: 0;
-        }
-        .horizon::after {
-            height: 48%;
-            background-size: 180% 100%;
         }
         .not-found .shell {
             background-position: center bottom 7svh;

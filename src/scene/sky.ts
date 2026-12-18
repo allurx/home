@@ -64,31 +64,47 @@ export function createSky() {
                 float d = length(delta)/clamp(resolution.x*0.029,17.0,47.0);
                 float disk = 1.0-smoothstep(0.97,1.03,d);
 
-                vec3 day = mix(vec3(69,132,180),vec3(30,72,119),max(0.0,screen.y*2.0-1.0))/255.0;
+                float horizon = abs(screen.y - 0.49);
+                vec3 day = vec3(0.);
                 vec3 starrySky = vec3(0.016,0.033,0.112);
                 if(night<1.0) {
-                    // 亮白日心与暖色散射分开衰减，外圈随薄雾明暗变化。
+                    day = mix(vec3(77,156,211),vec3(22,73,139),smoothstep(0.45,1.07,screen.y))/255.0;
+
+                    // 高空的薄云被风拉成絮状。
                     vec2 drift = vec2(time * 0.024, 0.);
                     float mist = noise(pixel / 150.0 + drift);
-                    // 高空的薄云被风拉成絮状，向日的一侧带一点暖色。
                     vec2 veil = vec2(screen.x * 3., screen.y * 11. + 2.5 * screen.x) + drift;
                     float wisps = noise(veil + mist * 0.63) + 0.38 * noise(3.3 * veil);
                     float haze = smoothstep(0.67,1.32,wisps) * smoothstep(0.27,0.81,screen.y);
                     day = mix(day, vec3(0.92,0.96,1.), 0.14 * haze);
+
+                    // 水汽提亮天际，脚下的云隙透出更深的蓝色。
+                    day = mix(day, vec3(0.79,0.895,0.98), 0.57 * (1.0 - smoothstep(0.0,0.20,horizon)));
+                    day *= 0.58 + 0.42 * smoothstep(0.0,0.45,screen.y);
+
+                    // 亮白日心与暖色散射分开衰减，外圈随薄雾明暗变化。
                     float glow = exp(-d*0.51) * (0.66 + 0.21*mist);
                     float corona = 1.0 / (1.0 + 2.35*d*d);
-                    day += vec3(1.0,0.68,0.31) * glow + vec3(0.68,0.56,0.39) * corona;
+                    day += vec3(1.0,0.66,0.22) * glow + vec3(0.70,0.55,0.29) * corona;
                     day = mix(day,vec3(1.0),1.0-smoothstep(0.42,0.95,d));
                 }
                 if(night>0.0) {
-                    vec2 p = pixel / 340.0;
-                    float dust = noise(p) + 0.42*noise(3.1*p) + 0.18*noise(8.0*p);
-                    float arc = screen.y - 0.48 - 0.36*screen.x + 0.18*dust;
-                    float band = exp(-14.0 * abs(arc));
-                    starrySky += vec3(0.19,0.15,0.43)*pow(1.0-screen.y,1.4);
-                    starrySky += mix(vec3(0.08,0.22,0.35),vec3(0.39,0.12,0.43),noise(p*1.8))*band*dust;
-                    starrySky += starlight(pixel,24.0,0.75) + starlight(pixel+21.0,66.0,1.6);
-                    starrySky += starlight(pixel+39.0,10.0,0.5)*band*0.9;
+                    starrySky += vec3(0.157,0.112,0.206) * (1.0 - smoothstep(0.0,0.155,horizon));
+                    starrySky += vec3(0.145,0.16,0.401)*pow(1.0-screen.y,1.4);
+
+                    // 星光在云线附近消散，避免透过脚下的云隙看见星空。
+                    float visibility = smoothstep(0.49,0.59,screen.y);
+                    if (visibility > 0.) {
+                        vec2 p = pixel / 340.0;
+                        float dust = noise(p) + 0.42*noise(3.1*p) + 0.18*noise(8.0*p);
+                        float arc = screen.y - 0.48 - 0.36*screen.x + 0.18*dust;
+                        float band = exp(-14.0 * abs(arc));
+                        vec3 stars = mix(vec3(0.08,0.22,0.35),vec3(0.39,0.12,0.43),noise(p*1.8))*band*dust;
+                        stars += starlight(pixel,24.0,0.75) + starlight(pixel+21.0,66.0,1.6);
+                        stars += starlight(pixel+39.0,10.0,0.5)*band*0.9;
+                        starrySky += stars * visibility;
+                    }
+
                     starrySky += vec3(0.84,0.69,1.0)*(0.42*exp(-0.85*d)+0.12*exp(-0.2*d));
                     if (disk > 0.) {
                         float lunar = noise(delta*0.08) + 0.4*noise(delta*0.28);
@@ -114,5 +130,5 @@ export function createSky() {
         uniforms.time.value = time;
         uniforms.night.value = night;
     }
-    return { sky, resize, update };
+    return { sky, lightPosition: uniforms.lightPosition.value, resize, update };
 }

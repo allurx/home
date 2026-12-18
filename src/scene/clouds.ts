@@ -29,7 +29,7 @@ const vertexShader = `
     uniform bool front;
     uniform vec4 house;
     varying vec2 cloudUV;
-    varying float depth;
+    varying float side, haze, opacity, lower;
     varying vec2 screen;
     varying vec2 fromBase;
 
@@ -41,21 +41,46 @@ const vertexShader = `
     }
 
     void main() {
-        cloudUV = uv;
         float layer = layerCount - float(gl_InstanceID);
-        depth = layer - fract(travel);
-        seed = uint(mod(layer + floor(travel), LOOP_LENGTH));
+        float depth = layer - fract(travel);
+        float index = mod(layer + floor(travel), LOOP_LENGTH);
+        seed = uint(index);
         float x = randomUnit() * 1000.0 - 500.0;
-        float y = -15.0 - randomUnit() * randomUnit() * 200.0;
-        float a = randomUnit() * 3.141593;
-        float width = 64.0 * (0.5 + 1.5 * randomUnit() * randomUnit());
-        vec2 corner = mat2(cos(a),sin(a),-sin(a),cos(a)) * position.xy;
+        float y = -12.0 - randomUnit() * randomUnit() * 180.0;
+        float a = (randomUnit() - 0.5) * 0.29;
+        float width = 64.0 * (0.6 + 1.2 * randomUnit() * randomUnit());
+
+        // 四种积云保持云顶朝上，镜像时同步交换左右入射光。
+        vec2 tile = floor(vec2(randomUnit(), randomUnit()) * 2.0);
+        side = randomUnit() > 0.5 ? 1.0 : -1.0;
+        cloudUV = (tile + vec2(0.5 + side * position.x, uv.y)) * 0.5;
+
+        // 航线内取整数个周期，循环时云隙的位置保持连续。
+        lower = smoothstep(27.0, 66.0, -y);
+        float phase = index * (6.2831853 * 23.0 / LOOP_LENGTH) + x * 0.017;
+        float opening = smoothstep(0.14, 1.0, cos(phase));
+        y -= 68.0 * lower + 11.0 * opening;
+
+        // 低处用更大、更透的云团连成一片，近处的云顶随风轻轻偏转。
+        width *= 1.0 + 0.85 * lower;
+        float thickness = 0.49 + 0.30 * randomUnit();
+        vec2 shape = position.xy * vec2(1.0, thickness);
+        shape.x += 0.046 * sin(phase - depth * 0.011) * position.y;
+        vec2 corner = mat2(cos(a),sin(a),-sin(a),cos(a)) * shape;
         vec2 p = vec2(x,y) + width * corner - cameraOffset;
         gl_Position = projectionMatrix * vec4(p, -depth, 1.0);
         screen = gl_Position.xy / gl_Position.w * 0.5 + 0.5;
 
+        // 在近云放大至铺满画面前淡出，云海的远端逐渐融入天际。
+        float projected = width * projectionMatrix[1][1] / (2.0 * depth);
+        opacity = (1.0 - smoothstep(1.2, 3.3, projected)) * smoothstep(10.0, 54.0, depth)
+            * (1.0 - smoothstep(0.78 * VIEW_DISTANCE, VIEW_DISTANCE, depth));
+        opacity *= mix(0.96 - 0.78 * opening, 0.067, lower);
+        haze = 1.0 - exp(-0.00117 * max(0.0, depth - 85.0));
+
         // 保留整片天空的光照坐标，只把前景云投影到飞屋所在的视口。
         if (front) {
+            opacity *= 1.0 - smoothstep(50.0, FOREGROUND_DISTANCE, depth);
             fromBase = (screen - house.xy) / house.zw;
             gl_Position.xy = (2.0 * fromBase - vec2(0.0, 1.0)) * gl_Position.w;
         }
@@ -64,36 +89,44 @@ const vertexShader = `
 
 const fragmentShader = `
     uniform sampler2D cloud;
+    uniform vec2 lightPosition;
     uniform float night;
     uniform bool front;
     varying vec2 cloudUV;
-    varying float depth;
+    varying float side, haze, opacity, lower;
     varying vec2 screen;
     varying vec2 fromBase;
     void main() {
-        vec4 texel = texture2D(cloud,cloudUV);
-        float fog = smoothstep(-100.0, VIEW_DISTANCE, depth);
-        vec3 daylight = mix(texel.rgb, vec3(69.0,132.0,180.0)/255.0, fog);
-        // 云底接收散射的蓝光，云顶附近保留暖色亮边。
-        float shadow = (1.0-smoothstep(0.52,0.95,texel.r))*(1.-fog);
-        daylight *= vec3(1.0) - vec3(0.123,0.066,0.018) * shadow;
-        daylight += vec3(0.045,0.023,0.) * smoothstep(0.92,1.,texel.r) * screen.x;
-        // 夜间保留纹理的亮度起伏，只给云顶受光的薄边加暖色。
-        float lit = smoothstep(0.73, 1.0, texel.r);
-        float crest = smoothstep(0.89,1.0,texel.r) * smoothstep(0.08,0.55,screen.y);
-        vec3 moonlight = mix(vec3(0.12,0.13,0.31),vec3(0.40,0.41,0.67),lit);
-        moonlight = mix(moonlight,vec3(1.0,0.75,0.76),0.57*crest);
-        moonlight = mix(moonlight,vec3(0.63,0.47,0.78),fog);
+        vec4 texel = texture2D(cloud, cloudUV);
+        // 图集中约一半区域完全透明，重叠时跳过这些像素的光照和混合。
+        if (texel.a == 0.0) discard;
+
+        // 图集的 R、G、B 分别是右上、左上和正上方的体积透光量，A 是视线上的不透明度。
+        float direction = smoothstep(-0.34, 0.34, side * (lightPosition.x - screen.x));
+        float direct = mix(texel.g, texel.r, direction);
+        float lit = sqrt(0.76 * direct + 0.24 * texel.b);
+        float crest = smoothstep(0.55, 0.9, lit);
+        float towardsLight = 1.0 - smoothstep(0.03, 0.65, abs(screen.x - lightPosition.x));
+        vec3 daylight = mix(vec3(0.47,0.614,0.78), vec3(1.1,1.079,1.046), lit);
+        daylight += crest * vec3(0.097,0.037,-0.048) * towardsLight;
+        daylight = mix(daylight, vec3(0.67,0.835,0.975), haze);
+
+        vec3 moonlight = mix(vec3(0.061,0.097,0.238), vec3(0.365,0.44,0.708), lit);
+        moonlight += crest * mix(vec3(0.16,0.11,0.12), vec3(0.46,0.39,0.27), towardsLight);
+        moonlight = mix(moonlight, vec3(0.45,0.391,0.685), haze);
+
+        vec3 color = mix(daylight, moonlight, night);
+        color *= 1.0 - lower * mix(vec3(0.18,0.115,0.05), vec3(0.56,0.53,0.42), night);
+
         // 掠过镜头的近云不能遮住高空的日月和右上角控件。
         float altitude = 1.0 - smoothstep(0.51, 0.87, screen.y);
-        float alpha = texel.a * pow(gl_FragCoord.z,20.0) * altitude * altitude;
+        float alpha = texel.a * opacity * altitude * altitude;
         if(front) {
             // 近云只掠过房屋底部，屋底越过屏顶时前景完全移出画面。
-            alpha *= (1.0-smoothstep(50.0,FOREGROUND_DISTANCE,depth))
-                * (1.0-smoothstep(0.28,0.5,abs(fromBase.x)))
+            alpha *= (1.0-smoothstep(0.28,0.5,abs(fromBase.x)))
                 * smoothstep(0.0,0.035,fromBase.y) * 0.6 * (1.0-smoothstep(0.035,0.13,fromBase.y));
         }
-        gl_FragColor = vec4(mix(daylight,moonlight,night),alpha);
+        gl_FragColor = vec4(color, alpha);
     }
 `;
 
@@ -106,7 +139,7 @@ export function createClouds(renderer: WebGLRenderer, requestFrame: () => void) 
     const camera = new PerspectiveCamera(30, 1, 1, viewDistance);
     const size = new Vector2();
     const atmosphere = createSky();
-    const texture = new TextureLoader().load("/illustrations/cloud.png", () => {
+    const texture = new TextureLoader().load("/illustrations/cumulus.webp", () => {
         layer.visible = true;
         // 云纹理晚于模型抵达时，先保留静态天空，避免中途出现一片空白。
         renderer.domElement.setAttribute("data-clouds", "");
@@ -114,6 +147,7 @@ export function createClouds(renderer: WebGLRenderer, requestFrame: () => void) 
     });
     const uniforms = {
         cloud: { value: texture },
+        lightPosition: { value: atmosphere.lightPosition },
         layerCount: { value: viewDistance },
         travel: { value: 0 },
         cameraOffset: { value: new Vector2() },
@@ -163,7 +197,7 @@ export function createClouds(renderer: WebGLRenderer, requestFrame: () => void) 
         if (!layer.visible) return;
 
         uniforms.travel.value = (time * 30) % loopLength;
-        uniforms.cameraOffset.value.set(gaze.x * Math.min(260, size.x * 0.22), -gaze.y * Math.min(38, size.y * 0.06));
+        uniforms.cameraOffset.value.set(gaze.x * Math.min(260, size.x * 0.22), -gaze.y * Math.min(20, size.y * 0.06));
         uniforms.night.value = night;
         renderer.clear();
         atmosphere.update(time, night);
