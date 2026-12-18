@@ -260,9 +260,9 @@
             content: "";
             z-index: -2;
             position: absolute;
-            inset: -95% -56% -95% -138%;
+            inset: -95% -82% -95% -144%;
             pointer-events: none;
-            background: radial-gradient(ellipse closest-side, light-dark(#d6efff83, #0b1536a6) 55%, transparent);
+            background: radial-gradient(ellipse closest-side, light-dark(#d7f2ff87, #0b15369c) 32%, transparent);
         }
     }
     .flying-house {
@@ -332,31 +332,26 @@
         }
 
         h2 {
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            gap: 1rem;
+            --rule-width: min(4.3rem, 13vw);
+            position: relative;
             margin: 0 auto 1.5rem;
             width: fit-content;
-            font-size: clamp(1.35rem, 1.9vw, 1.65rem);
+            padding-inline: calc(var(--rule-width) + 1rem);
+            font-size: clamp(1.35rem, 1.85vw, 1.6rem);
             font-weight: 500;
-            letter-spacing: 0.12em;
-            position: relative;
-            text-shadow:
-                0 0 2px var(--paper),
-                0 0 8px var(--paper),
-                0 0 16px var(--paper);
+            letter-spacing: 0.09em;
+            background:
+                linear-gradient(90deg, transparent, currentColor) left center / var(--rule-width) 1px no-repeat,
+                linear-gradient(-90deg, transparent, currentColor) right center / var(--rule-width) 1px no-repeat;
 
-            &::before,
-            &::after {
+            /* 滚动时标题会跨过云线，在深蓝天空和明亮云顶上都要清晰。 */
+            &::before {
                 content: "";
-                width: min(4.3rem, 13vw);
-                height: 1px;
-                opacity: 0.6;
-                background: linear-gradient(90deg, transparent, currentColor);
-            }
-            &::after {
-                rotate: 180deg;
+                position: absolute;
+                z-index: -2;
+                inset: -250% -50%;
+                pointer-events: none;
+                background: radial-gradient(ellipse closest-side, light-dark(#d2ecff9e, #10193f88) 12%, transparent);
             }
         }
     }
@@ -409,10 +404,11 @@
                 color: #f3f8ff;
                 text-shadow: 0 2px 6px #0a274270;
                 &::before {
-                    inset: -35% -90% -65%;
+                    /* 避开介绍上方的日月，只在白色文字下方加深天空。 */
+                    inset: -10% -80% -65%;
                     background: radial-gradient(
                         ellipse closest-side,
-                        light-dark(#0c335ead, #0b1536a6) 54%,
+                        light-dark(#103c70ae, #0b1536a6) 35%,
                         transparent
                     );
                 }
@@ -719,12 +715,12 @@
             content: "";
             position: absolute;
             inset: -105% -26%;
-            background: radial-gradient(ellipse closest-side, light-dark(#d9efff9e, #13193f8f) 32%, transparent);
+            background: radial-gradient(ellipse closest-side, light-dark(#e6f6ffb5, #10193fb5) 35%, transparent);
             pointer-events: none;
             z-index: -2;
         }
         p {
-            margin-top: 0.45rem;
+            margin-top: 0.5rem;
             font-size: clamp(0.9375rem, 1.15vw, 1rem);
             letter-spacing: 0.018em;
             line-height: 1.7;
@@ -738,7 +734,7 @@
         gap: 0.625rem;
 
         h3 {
-            font: 520 min(1.95rem, 13.5cqw)/1.25 var(--display);
+            font: 540 min(1.95rem, 13.5cqw)/1.25 var(--display);
             letter-spacing: -0.018em;
             text-decoration-line: var(--project-decoration, none);
             text-decoration-thickness: 0.065em;
