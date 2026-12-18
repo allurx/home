@@ -37,9 +37,10 @@ for (const link of document.querySelectorAll<HTMLAnchorElement>(".project-card")
 
 // 首次绘制由 theme.js 恢复；原生单选表达用户选择的偏好。
 const appearanceButton = document.querySelector<HTMLButtonElement>(".appearance");
+const preferences = appearanceButton?.popoverTargetElement;
 const switcher = document.querySelector<HTMLFieldSetElement>(".theme-switcher");
 const themeStatus = document.querySelector<HTMLElement>("#theme-status");
-if (switcher && appearanceButton) {
+if (switcher && appearanceButton && preferences instanceof HTMLElement) {
     for (const option of switcher.querySelectorAll("input")) {
         option.checked = option.value === (root.dataset["theme"] ?? "system");
     }
@@ -61,7 +62,12 @@ if (switcher && appearanceButton) {
         const label = event.target.labels?.[0]?.textContent.trim();
         if (themeStatus && label) themeStatus.textContent = `外观已切换为${label}`;
     });
-    darkScheme.addEventListener("change", syncScene);
+
+    // 原生弹层不会随 Tab 自动收起，窄屏上会挡住下一个获得焦点的按钮。
+    document.addEventListener("focusin", ({ target }) => {
+        if (target === appearanceButton || !(target instanceof Node) || preferences.contains(target)) return;
+        if (preferences.matches(":popover-open")) preferences.hidePopover();
+    });
     appearanceButton.hidden = false;
 }
 
@@ -101,33 +107,38 @@ if (launchButton) {
 }
 
 // 先启用导航和主题。无法创建 WebGL 2 上下文时，保留 CSS 天空和静态封面。
-const sky = document.querySelector<HTMLCanvasElement>(".world");
-const models = document.querySelector<HTMLCanvasElement>(".models");
+async function loadScene(houseButton: HTMLButtonElement) {
+    // 两层最终都只合成平面，模型的深度和多重采样由离屏渲染目标提供。
+    const getContext = (selector: string) =>
+        document.querySelector<HTMLCanvasElement>(selector)?.getContext("webgl2", { alpha: true, depth: false });
+    const skyContext = getContext(".world");
+    const modelContext = skyContext && getContext(".models");
+    if (!skyContext || !modelContext) return;
+
+    // 快速加载时不闪现提示，首帧无需等待计时器。
+    const loading = setTimeout(() => {
+        root.dataset["scene"] = "loading";
+    }, 600);
+    try {
+        const { createScene } = await import("./scene");
+        scene = await createScene(skyContext, modelContext, houseButton);
+        darkScheme.addEventListener("change", syncScene);
+        syncScene();
+    } catch (error) {
+        root.removeAttribute("data-scene");
+        console.error("云海场景未能加载", error);
+    } finally {
+        clearTimeout(loading);
+    }
+}
+
 const houseButton = document.querySelector<HTMLButtonElement>(".flying-house");
-if (sky && models && houseButton) {
+if (houseButton) {
     // Firefox 普通刷新时可能恢复上次的按钮状态，本页首帧绘制前还不能旋转。
     houseButton.disabled = true;
 
-    // 两层最终都只合成平面，模型的深度和多重采样由离屏渲染目标提供。
-    const getContext = (canvas: HTMLCanvasElement) => canvas.getContext("webgl2", { alpha: true, depth: false });
-    const skyContext = getContext(sky);
-    const modelContext = skyContext && getContext(models);
-    if (skyContext && modelContext) {
-        // 快速加载时不闪现提示，首帧无需等待计时器。
-        const loading = setTimeout(() => {
-            root.dataset["scene"] = "loading";
-        }, 600);
-        void import("./scene")
-            .then(async ({ createScene }) => {
-                scene = await createScene(skyContext, modelContext, houseButton);
-                syncScene();
-            })
-            .catch((error: unknown) => {
-                root.removeAttribute("data-scene");
-                console.error("云海场景未能加载", error);
-            })
-            .finally(() => {
-                clearTimeout(loading);
-            });
-    }
+    // 强制颜色和打印样式隐藏整个场景，首次显示时再下载脚本和贴图。
+    const hidden = matchMedia("print, (forced-colors: active)");
+    if (hidden.matches) hidden.addEventListener("change", () => void loadScene(houseButton), { once: true });
+    else void loadScene(houseButton);
 }

@@ -385,6 +385,22 @@
         padding-block: 1.25rem;
         font-size: 0.9375rem;
         color: var(--ink);
+
+        /* 高窗口中页脚可能落在云层上方，给文字和回顶箭头留一层柔和衬底。 */
+        > * {
+            position: relative;
+            &::before {
+                content: "";
+                position: absolute;
+                inset: 0;
+                z-index: -1;
+                background: var(--paper);
+                box-shadow: 0 0 0 2.5rem var(--paper);
+                filter: blur(2rem);
+                opacity: 0.48;
+                pointer-events: none;
+            }
+        }
     }
 
     @media (width < 44rem) {
@@ -755,7 +771,8 @@
         .intro-greeting {
             font-size: 1.125rem;
         }
-        .hero-line {
+        /* 补偿首页标语末尾的全角句号，404 标题保持居中。 */
+        p.hero-line {
             padding-left: 1em;
         }
         .flight {
