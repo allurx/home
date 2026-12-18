@@ -15,7 +15,7 @@ npm run verify
 npm run preview
 ```
 
-`verify` 依次运行 `check`（格式、ESLint 和 TypeScript 检查）和 `build`（Vite 生产构建）。[CI](deployment.md#github-actions-自动部署) 还会单独运行 Wrangler dry-run 验证部署配置。`preview` 读取 `dist/`，用于检查 Cloudflare 静态资源。修改源码后需要重新构建。其他命令见 [package.json](../package.json)。
+`verify` 依次运行 `check`（格式、ESLint 和 TypeScript 检查）和 `build`（Vite 生产构建）。[CI](deployment.md#github-actions-自动部署) 还会单独运行 Wrangler dry-run 验证部署配置。`preview` 读取 `dist/`，用于检查 Cloudflare 静态资源。修改源码后需要重新构建。如果新生成的哈希文件已在 `dist/` 中却仍返回 404，重启预览再检查。其他命令见 [package.json](../package.json)。
 
 本地开发和预览不需要生产凭据。向 `main` 推送会触发生产部署，推送前应完成验证并核对[部署准备](deployment.md#首次发布准备)。
 
