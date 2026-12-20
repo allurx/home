@@ -174,7 +174,14 @@ export function createClouds(renderer: WebGLRenderer, requestFrame: () => void) 
     layer.visible = false;
     layer.frustumCulled = false;
 
+    // 固定背景可以沿用上一帧的画面，但调整缓冲区大小和恢复上下文都会清空画布。
+    let lastBackgroundTime: number | undefined;
+    renderer.domElement.addEventListener("webglcontextrestored", () => {
+        lastBackgroundTime = undefined;
+    });
+
     function resize(width: number, height: number) {
+        lastBackgroundTime = undefined;
         // Three.js 对缓冲区尺寸向下取整，对视口四舍五入。按实际像素设置视口，避免多出一行或一列。
         const ratio = renderer.getPixelRatio();
         renderer.setViewport(0, 0, renderer.domElement.width / ratio, renderer.domElement.height / ratio);
@@ -196,13 +203,20 @@ export function createClouds(renderer: WebGLRenderer, requestFrame: () => void) 
         // 纹理就绪前页面显示静态天空，加载成功会主动请求一帧。
         if (!layer.visible) return;
 
+        // 暂停后，滚动和旋转飞屋仍需重绘前景云，固定的天空只在输入变化时重绘。
+        const x = gaze.x * Math.min(260, size.x * 0.22);
+        const y = -gaze.y * Math.min(20, size.y * 0.06);
+        const offset = uniforms.cameraOffset.value;
+        if (time === lastBackgroundTime && night === uniforms.night.value && x === offset.x && y === offset.y) return;
+
         uniforms.travel.value = (time * 30) % loopLength;
-        uniforms.cameraOffset.value.set(gaze.x * Math.min(260, size.x * 0.22), -gaze.y * Math.min(20, size.y * 0.06));
+        offset.set(x, y);
         uniforms.night.value = night;
         renderer.clear();
         atmosphere.update(time, night);
         renderer.render(atmosphere.sky, camera);
         render(renderer, false);
+        lastBackgroundTime = time;
     }
 
     function drawForeground(models: WebGLRenderer, house: DOMRect) {
