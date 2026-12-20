@@ -48,7 +48,9 @@ npm run preview
 
 检查云层的绘制范围时，分别测试设备像素比为小数和窗口高于正文的情况。暂停动画后分别恢复两个 WebGL 上下文，确认首帧能同时看到天空和模型。调试时还要查看 Firefox 原生控制台，因为 WebDriver BiDi 的 `log.entryAdded` 可能收不到浏览器发出的 WebGL 警告。
 
-修改场景加载逻辑后，在 Firefox 中等飞屋可以旋转，再用 `location.reload()` 普通刷新。检查加载期间封面是否保留、首帧后云海和飞屋是否可见，以及旋转是否恢复。强制刷新可能跳过按钮状态恢复，漏掉这一问题。
+修改场景加载逻辑后，在脚本下载和建模期间分别模拟 WebGL 上下文丢失。此时应保留静态封面并收起加载提示。两层画布都恢复后，飞屋应按当前主题和动画偏好显示。
+
+在 Firefox 中等飞屋可以旋转，再用 `location.reload()` 普通刷新。检查加载期间封面是否保留、首帧后云海和飞屋是否可见，以及旋转是否恢复。强制刷新可能跳过按钮状态恢复，漏掉这一问题。
 
 以强制颜色模式打开首页时，不应加载场景脚本和纹理。退出该模式后，检查场景能否按当前主题和动画偏好显示。在窄屏上用 Tab 键离开外观菜单时，确认菜单已收起且下一项焦点可见。
 
@@ -56,6 +58,6 @@ npm run preview
 
 云海的[日间封面](../public/illustrations/sky.webp)和[夜间封面](../public/illustrations/sky-night.webp)取自关闭动画时的天空画布。截取时隐藏日月，保持云线居中，方便不同宽高比的窗口裁切。分享图 `public/og-image.jpg` 是单独保存的首页场景截图。
 
-修改云海或飞屋后，检查滚动时的前后景、昼夜切换、触控和键盘旋转、暂停及恢复。
+修改云海或飞屋后，检查滚动时的前后景、昼夜切换、触控和键盘旋转、暂停及恢复。拖动中切入强制颜色模式或丢失 WebGL 上下文时，旧手势应终止。恢复显示后，检查飞屋能否重新拖动和用 Home 键回正。
 
 场景使用的[木材](https://polyhaven.com/a/rough_wood)、[墙面](https://polyhaven.com/a/plaster_stone_wall_01)、[岩石](https://polyhaven.com/a/rock_face_03)和[草地](https://polyhaven.com/a/leafy_grass)贴图来自 Poly Haven，采用 [CC0](https://polyhaven.com/license)。更换时成对更新底色图与同名的 `-normal.webp` 法线图，并在[材质配置](../src/scene/surface.ts)中核对亮度和凹凸强度。

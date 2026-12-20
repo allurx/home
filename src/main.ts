@@ -119,8 +119,27 @@ async function loadScene(houseButton: HTMLButtonElement) {
     const loading = setTimeout(() => {
         root.dataset["scene"] = "loading";
     }, 600);
+
+    // 脚本下载时 Three.js 还未接管上下文。允许浏览器恢复，等待期间只显示静态封面。
+    const contexts = [skyContext, modelContext];
+    function onContextLost(event: Event) {
+        event.preventDefault();
+        clearTimeout(loading);
+        root.removeAttribute("data-scene");
+    }
+    for (const { canvas } of contexts) canvas.addEventListener("webglcontextlost", onContextLost);
+
     try {
         const { createScene } = await import("./scene");
+        // 构造渲染器需要读取上下文属性。两层画布的恢复顺序不固定。
+        for (;;) {
+            const lost = contexts.find((context) => context.isContextLost());
+            if (!lost) break;
+            await new Promise<Event>((resolve) => {
+                lost.canvas.addEventListener("webglcontextrestored", resolve, { once: true });
+            });
+        }
+
         scene = await createScene(skyContext, modelContext, houseButton);
         darkScheme.addEventListener("change", syncScene);
         syncScene();
@@ -129,6 +148,7 @@ async function loadScene(houseButton: HTMLButtonElement) {
         console.error("云海场景未能加载", error);
     } finally {
         clearTimeout(loading);
+        for (const { canvas } of contexts) canvas.removeEventListener("webglcontextlost", onContextLost);
     }
 }
 

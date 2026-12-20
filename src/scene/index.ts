@@ -20,27 +20,40 @@ function createRotationControls(houseButton: HTMLButtonElement, requestFrame: ()
     let dragged = false;
     let drag: { id: number; x: number; y: number; start: number } | undefined;
 
+    function cancelDrag() {
+        drag = undefined;
+        // 指针抬起时仍可能派发 click，不能把中断的手势当成新的一次点按。
+        dragged = true;
+    }
+
     houseButton.addEventListener("pointerdown", (event) => {
-        if (!event.isPrimary || event.button !== 0) return;
+        if (houseButton.disabled || !event.isPrimary || event.button !== 0) return;
         houseButton.setPointerCapture(event.pointerId);
         dragged = false;
         drag = { id: event.pointerId, x: event.clientX, y: event.clientY, start: angle };
     });
     houseButton.addEventListener("pointermove", (event) => {
         if (event.pointerId !== drag?.id) return;
+        // 捕获指针后，切换到强制颜色或打印模式会隐藏按钮，但仍可能收到移动事件。
+        const width = houseButton.clientWidth;
+        if (!width) {
+            cancelDrag();
+            return;
+        }
+
         const distance = event.clientX - drag.x;
         if (!dragged) {
             // 浏览器接管纵向滚动前仍可能派发几次带横向偏移的移动事件。
             const vertical = Math.abs(event.clientY - drag.y);
             if (event.pointerType !== "mouse" && vertical >= 5 && vertical >= Math.abs(distance)) {
-                drag = undefined;
+                cancelDrag();
                 return;
             }
             if (Math.abs(distance) < 5) return;
             drag.start = angle;
             dragged = true;
         }
-        targetAngle = drag.start + (distance / houseButton.clientWidth) * 2 * Math.PI;
+        targetAngle = drag.start + (distance / width) * 2 * Math.PI;
         requestFrame();
     });
     houseButton.addEventListener("lostpointercapture", (event) => {
@@ -65,10 +78,11 @@ function createRotationControls(houseButton: HTMLButtonElement, requestFrame: ()
         event.preventDefault();
     });
 
-    return (elapsedSeconds: number, animate: boolean) => {
+    function update(elapsedSeconds: number, animate: boolean) {
         angle = animate && !(drag && dragged) ? MathUtils.damp(angle, targetAngle, 9, elapsedSeconds) : targetAngle;
         return angle;
-    };
+    }
+    return { update, cancelDrag };
 }
 
 // 画布改尺寸会清空缓冲区。只在即将绘制完整一帧时调整，避免先显示一帧空白。
@@ -137,7 +151,7 @@ export async function createScene(
     let time = 0;
     let night = 0;
     let targetNight = 0;
-    const updateRotation = createRotationControls(houseButton, requestFrame);
+    const rotation = createRotationControls(houseButton, requestFrame);
 
     // 只有自动动画和直接操作需要新帧，离屏后不累计时间差。
     function requestFrame() {
@@ -175,7 +189,7 @@ export async function createScene(
             camera.updateProjectionMatrix();
 
             flight.position.y = Math.sin(time * 1.05) * 0.065;
-            flight.rotation.y = updateRotation(elapsedSeconds, animationEnabled);
+            flight.rotation.y = rotation.update(elapsedSeconds, animationEnabled);
             flight.rotation.z = 0.085 + Math.sin(time * 0.77) * 0.024;
             flight.rotation.x = -0.021 + Math.sin(time * 0.61) * 0.013;
             lightHouse(night);
@@ -199,6 +213,7 @@ export async function createScene(
 
     const visibilityObserver = new IntersectionObserver((entries) => {
         visible = entries.at(-1)?.isIntersecting ?? false;
+        if (!visible) rotation.cancelDrag();
         requestFrame();
     });
     visibilityObserver.observe(sky.canvas);
@@ -207,6 +222,7 @@ export async function createScene(
         canvas.addEventListener("webglcontextlost", () => {
             document.documentElement.removeAttribute("data-scene");
             houseButton.disabled = true;
+            rotation.cancelDrag();
             cancelAnimationFrame(frame);
             frame = 0;
         });
