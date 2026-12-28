@@ -30,7 +30,7 @@
         "prettier": "3.10.3",
         "three": "0.187.0",
         "typescript": "npm:@typescript/typescript6@6.0.2",
-        "vite": "8.4.2",
+        "vite": "8.4.6",
         "wrangler": "4.173.1"
     },
     "prettier": "@allurx/js-config/prettier"
