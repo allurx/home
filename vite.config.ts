@@ -48,6 +48,7 @@ export default mergeConfig(
     base,
     defineConfig({
         input: ["index.html", "404.html"],
+        server: { port: 5174 },
         build: {
             rolldownOptions: {
                 output: {
