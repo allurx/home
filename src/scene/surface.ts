@@ -72,9 +72,11 @@ export function createPrint(width: number, height: number) {
 export function createSceneSurfaces(requestFrame: () => void) {
     const loader = new TextureLoader();
     function scanned(name: string, gain: Color, roughness: number, relief: number) {
-        const solid = new MeshStandardMaterial({ roughness, normalScale: new Vector2(relief, relief) });
-        const painted = solid.clone();
-        painted.vertexColors = true;
+        const material = new MeshStandardMaterial({
+            roughness,
+            normalScale: new Vector2(relief, relief),
+            vertexColors: true,
+        });
 
         // 在两张贴图都到达后再启用，慢网下先用模型自己的顶点色，暂停时也刷新一次。
         const source = "/materials/" + name;
@@ -85,29 +87,21 @@ export function createSceneSurfaces(requestFrame: () => void) {
                     map.wrapS = map.wrapT = RepeatWrapping;
                     map.anisotropy = 4;
                 }
-                for (const material of [solid, painted]) {
-                    material.color.copy(gain);
-                    material.map = base;
-                    material.normalMap = normal;
-                    material.needsUpdate = true;
-                }
+                material.color.copy(gain);
+                material.map = base;
+                material.normalMap = normal;
+                material.needsUpdate = true;
                 requestFrame();
             },
             (error: unknown) => {
                 console.warn(`未能加载材质 ${name}，继续使用模型底色`, error);
             }
         );
-        return { solid, painted };
+        return material;
     }
-    const wood = scanned("timber", new Color(5.35, 5.63, 5.98), 0.78, 0.68);
-    const stone = scanned("cliff", new Color(3.5, 4.56, 6.72), 0.94, 0.88);
     return {
-        beams: wood.painted,
-        fenceWood: wood.solid,
-        cliff: stone.painted,
-        pathStone: stone.solid,
-        plaster: scanned("masonry", new Color(2.94, 3.77, 5.04), 0.92, 0.86).painted,
-        meadow: scanned("meadow", new Color(2.76, 3.43, 4.52), 0.94, 0.64).painted,
+        beams: scanned("timber", new Color(5.35, 5.63, 5.98), 0.78, 0.68),
+        plaster: scanned("masonry", new Color(2.94, 3.77, 5.04), 0.92, 0.86),
     };
 }
 

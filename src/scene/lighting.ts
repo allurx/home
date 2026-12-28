@@ -18,7 +18,7 @@ import type { Scene } from "three";
 
 // 与画面右上方的日月相呼应。从后上方照亮气球，云海向正面补光。
 const keyDirection = new Vector3(5, 6, -3).normalize();
-// 作品从右侧掠光，突出石壁起伏、弧形纸面和金属倒角。
+// 作品从右侧掠光，突出弧形纸面和金属倒角。
 const galleryDirection = new Vector3(6, 5, -1).normalize();
 
 // 天空和地平线投到玻璃、黄铜和杯釉上。四个场景共享这张线性反射图。

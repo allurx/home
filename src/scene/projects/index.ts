@@ -13,8 +13,6 @@ import { createAura } from "./aura";
 import { createBlog } from "./blog";
 import { createPlayground } from "./playground";
 
-const models = { playground: createPlayground, aura: createAura, blog: createBlog };
-
 // 所有作品共用主画布。链接在文档流中的位置就是模型的绘制区域。
 export async function createProjectGallery(
     renderer: WebGLRenderer,
@@ -28,6 +26,11 @@ export async function createProjectGallery(
     const prepare = createModelPass(renderer, camera);
     const hover = matchMedia("(hover: hover)");
 
+    const models = {
+        playground: () => createPlayground(camera),
+        aura: createAura,
+        blog: () => createBlog(surfaces),
+    };
     const entries = await Promise.all(
         Object.entries(models).map(async ([id, createModel]) => {
             const slot = document.querySelector<HTMLElement>(`[data-model="${id}"]`);
@@ -38,7 +41,7 @@ export async function createProjectGallery(
             await yieldToBrowser();
 
             const scene = new Scene();
-            const model = createModel(surfaces);
+            const model = createModel();
             const updateLighting = lightModel(scene, reflection, false);
             scene.add(model.group);
             return { slot, link, model, updateLighting, emphasis: 0, render: prepare(scene) };
