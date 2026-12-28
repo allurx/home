@@ -42,8 +42,8 @@ export async function createProjectGallery(
 
             const scene = new Scene();
             const model = createModel();
-            const updateLighting = lightModel(scene, reflection, false);
             scene.add(model.group);
+            const updateLighting = lightModel(scene, reflection, false);
             return { slot, link, model, updateLighting, emphasis: 0, render: prepare(scene) };
         })
     );

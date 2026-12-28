@@ -70,7 +70,8 @@ export function lightModel(scene: Scene, reflection: DataTexture | null, hero: b
     const ambient = new HemisphereLight(0xdceaff, 0xf3d2b4);
     const key = new DirectionalLight(0xffebc5);
     key.position.copy(hero ? keyDirection : galleryDirection).multiplyScalar(9);
-    key.castShadow = true;
+    // 模型已加入场景。没有投影物体时，无需为主光分配和清空阴影贴图。
+    key.castShadow = scene.getObjectByProperty("castShadow", true) !== undefined;
     key.shadow.mapSize.setScalar(hero ? 1024 : 512);
     key.shadow.normalBias = 0.012;
     key.shadow.bias = -0.00022;
