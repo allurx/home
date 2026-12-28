@@ -68,6 +68,9 @@ function createRotationControls(houseButton: HTMLButtonElement, requestFrame: ()
         if (!dragged || event.detail === 0) rotate(Math.PI / 3);
     });
     houseButton.addEventListener("keydown", (event) => {
+        // 保留 Ctrl+Home 等浏览器快捷键。
+        if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+
         if (event.key === "ArrowLeft") rotate(-Math.PI / 12);
         else if (event.key === "ArrowRight") rotate(Math.PI / 12);
         else if (event.key === "Home") {

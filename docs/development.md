@@ -58,6 +58,6 @@ npm run preview
 
 云海的[日间封面](../public/illustrations/sky.webp)和[夜间封面](../public/illustrations/sky-night.webp)取自关闭动画时的天空画布。截取时隐藏日月，保持云线居中，方便不同宽高比的窗口裁切。分享图 `public/og-image.jpg` 是单独保存的首页场景截图。
 
-修改云海或飞屋后，检查滚动时的前后景、昼夜切换、触控和键盘旋转、暂停及恢复。拖动中切入强制颜色模式或丢失 WebGL 上下文时，旧手势应终止。恢复显示后，检查飞屋能否重新拖动和用 Home 键回正。
+修改云海或飞屋后，检查滚动时的前后景、昼夜切换、触控和键盘旋转、暂停及恢复。拖动中切入强制颜色模式或丢失 WebGL 上下文时，旧手势应终止。恢复显示后，检查飞屋能否重新拖动。飞屋获得焦点时，单按 Home 应回正飞屋，Ctrl+Home 应保留浏览器的回顶行为。
 
 场景使用的[木材](https://polyhaven.com/a/rough_wood)、[墙面](https://polyhaven.com/a/plaster_stone_wall_01)、[岩石](https://polyhaven.com/a/rock_face_03)和[草地](https://polyhaven.com/a/leafy_grass)贴图来自 Poly Haven，采用 [CC0](https://polyhaven.com/license)。更换时成对更新底色图与同名的 `-normal.webp` 法线图，并在[材质配置](../src/scene/surface.ts)中核对亮度和凹凸强度。
