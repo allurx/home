@@ -75,12 +75,7 @@ if (switcher && appearanceButton && preferences instanceof HTMLElement) {
 function updateMotion() {
     const playing = !paused && !reducedMotion.matches;
     root.toggleAttribute("data-motion", playing);
-    if (motionButton) {
-        motionButton.hidden = reducedMotion.matches;
-        const label = motionButton.querySelector("span");
-        if (label) label.textContent = playing ? "暂停动画" : "播放动画";
-        motionButton.querySelector("use")?.setAttribute("href", playing ? "/icons/ui.svg#pause" : "/icons/ui.svg#play");
-    }
+    if (motionButton) motionButton.hidden = reducedMotion.matches;
     if (launchButton) {
         launchButton.disabled = !playing;
         if (!playing) launchButton.classList.remove("flying");

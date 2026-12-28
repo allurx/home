@@ -534,6 +534,16 @@
         margin-bottom: 0.4rem;
         border-bottom: 1px solid var(--line);
     }
+    .motion-toggle {
+        /* 图标和文字一起切换，避免改写 use 的 href 再次请求图标文件。 */
+        span {
+            display: contents;
+        }
+        :root[data-motion] & .play,
+        :root:not([data-motion]) & .pause {
+            display: none;
+        }
+    }
     .intro-greeting {
         /* 大字的选区会伸出行框，保持上一行在选中时也完整可见。 */
         position: relative;
