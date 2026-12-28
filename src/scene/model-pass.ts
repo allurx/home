@@ -19,12 +19,22 @@ export function createModelPass(renderer: WebGLRenderer, camera: OrthographicCam
     // 保留灯光和反射中超过白点的亮度。部分移动 GPU 不支持浮点多重采样。
     const gl = renderer.getContext();
     const hdr = gl instanceof WebGL2RenderingContext && renderer.extensions.has("EXT_color_buffer_float");
-    const samples = hdr ? (gl.getInternalformatParameter(gl.RENDERBUFFER, gl.RGBA16F, gl.SAMPLES) as Int32Array) : null;
     const target = new WebGLRenderTarget(1, 1, {
         depthTexture: new DepthTexture(1, 1),
-        samples: samples ? Math.min(4, samples[0] ?? 0) : 4,
+        samples: hdr ? 0 : 4,
         ...(hdr && { type: HalfFloatType }),
     });
+
+    // 分段建模时上下文可能已经丢失。恢复后按浮点格式的实际支持情况选择采样数。
+    if (hdr) {
+        const updateSamples = () => {
+            const samples = gl.getInternalformatParameter(gl.RENDERBUFFER, gl.RGBA16F, gl.SAMPLES) as Int32Array | null;
+            target.samples = Math.min(4, samples?.[0] ?? 0);
+        };
+        if (!gl.isContextLost()) updateSamples();
+        renderer.domElement.addEventListener("webglcontextrestored", updateSamples);
+    }
+
     // 恢复后 Three.js 会重建上下文。先解除旧缓冲区的关联，避免下次调整大小时跨上下文释放。
     renderer.domElement.addEventListener("webglcontextlost", () => {
         target.dispose();
